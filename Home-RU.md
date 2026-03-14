@@ -1,4 +1,4 @@
-[🇬🇧 English](Home-EN) &nbsp;|&nbsp; [🇷🇺 Русский](Home-RU)
+[🇬🇧 English](Home) &nbsp;|&nbsp; [🇷🇺 Русский](Home-RU)
 
 # Lone Brawler · Wiki
 
