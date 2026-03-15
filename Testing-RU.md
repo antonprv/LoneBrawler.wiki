@@ -4,7 +4,7 @@
 
 ## Содержание
 - [Обзор](#обзор)
-- [Тестовая инфраструктура — ZenjexTestBootstrap](#тестовая-инфраструктура--zenjextestbootstrap)
+- [Тестовая инфраструктура - ZenjexTestBootstrap](#тестовая-инфраструктура---zenjextestbootstrap)
 - [Edit Mode тесты](#edit-mode-тесты)
 - [Play Mode тесты](#play-mode-тесты)
 - [Перфоманс-тесты](#перфоманс-тесты)
@@ -14,19 +14,19 @@
 
 ## Обзор
 
-В проекте **53 тестовых файла**, разбитых по двум сборкам — `Code.Tests.EditMode` и `Code.Tests.PlayMode`. Тестовый набор покрывает целостность данных, логику сервисов, интеграцию MonoBehaviour и перфоманс-бенчмарки.
+В проекте **53 тестовых файла** в двух сборках: `Code.Tests.EditMode` и `Code.Tests.PlayMode`.
 
-| Сборка | Фреймворк | Фокус покрытия |
+| Сборка | Фреймворк | Фокус |
 |---|---|---|
 | EditMode | NUnit + NSubstitute | Чистая C#-логика, модели данных, сервисы |
 | PlayMode | NUnit + NSubstitute + Unity Test Framework | Жизненный цикл MonoBehaviour, физика, интеграционные цепочки |
-| Performance | Unity Performance Testing Package | Тайминги горячих методов, стабильность кадра |
+| Performance | Unity Performance Testing Package | Тайминги горячих путей, стабильность кадра |
 
 ---
 
-## Тестовая инфраструктура — ZenjexTestBootstrap
+## Тестовая инфраструктура - ZenjexTestBootstrap
 
-Все PlayMode-тесты, работающие с `ZenjexBehaviour`-компонентами, требуют наличия минимального DI-контейнера до первого вызова `Awake()`. `ZenjexTestBootstrap` — статический хелпер, чисто решающий эту задачу.
+Все PlayMode-тесты с `ZenjexBehaviour`-компонентами требуют минимального DI-контейнера до первого вызова `Awake()`. `ZenjexTestBootstrap` решает это без лишних усилий.
 
 ### Инициализация контейнера
 
@@ -35,11 +35,11 @@
 public IEnumerator SetUp()
 {
     yield return ZenjexTestBootstrap.Initialize();
-    // DI-контейнер активен — можно добавлять ZenjexBehaviour-компоненты
+    // Контейнер активен - можно добавлять ZenjexBehaviour-компоненты
 }
 ```
 
-`Initialize()` создаёт `GameObject` с компонентом `TestRootInstaller` и уступает один кадр. Unity вызывает `Awake()` на `TestRootInstaller`, который строит контейнер и заполняет `ProjectRootInstaller.RootContainer`. Поскольку `TestRootInstaller` работает с `ExecutionOrder -280`, контейнер готов до любого `ZenjexBehaviour.Awake()` в тестовой сцене.
+`Initialize()` создаёт `GameObject` с компонентом `TestRootInstaller` и уступает один кадр. Unity вызывает `Awake()` на `TestRootInstaller`, тот строит контейнер и заполняет `ProjectRootInstaller.RootContainer`. Поскольку `TestRootInstaller` работает с `ExecutionOrder -280`, контейнер готов до любого `ZenjexBehaviour.Awake()` в тестовой сцене.
 
 ### Что регистрирует тестовый контейнер
 
@@ -52,7 +52,7 @@ builder.RegisterValue(Substitute.For<IGameLog>(), ...);
 builder.RegisterValue(Substitute.For<IAssetLoader>(), ...);
 ```
 
-Все зарегистрированные зависимости — NSubstitute-моки. Если у компонента есть `[Zenjex]`-поле, не зарегистрированное здесь, `ZenjexInjector` логирует ошибку, но не бросает исключение — тесты не сламываются молчаливо.
+Все зависимости - NSubstitute-моки. Если у компонента есть `[Zenjex]`-поле, не покрытое здесь, `ZenjexInjector` логирует ошибку, но не бросает - тесты не сламываются молчаливо.
 
 ### Teardown
 
@@ -65,13 +65,13 @@ public void TearDown()
 }
 ```
 
-`Cleanup()` использует рефлексию, чтобы обнулить статическое `ProjectRootInstaller.RootContainer` (у него приватный setter), затем уничтожает installer-`GameObject`. Это обязательно — без очистки статическое поле утечёт в следующий тестовый класс, вызывая ложные успехи или неожиданные падения.
+`Cleanup()` через рефлексию обнуляет статическое `ProjectRootInstaller.RootContainer` (приватный setter), затем уничтожает installer-`GameObject`. Без этого статическое состояние утекает в следующий тестовый класс.
 
 ### Хелпер CreatePlayerGameObject
 
-`PlayerHealth` и `PlayerDeath` имеют атрибуты `[RequireComponent]`, автоматически добавляющие `PlayerAnimator` и `PlayerMove`. Без хелпера Unity добавит эти компоненты во время `AddComponent<PlayerDeath>()`, и они начнут тикать немедленно — до того как `ZenjexInjector` заполнит `ITimeService` и `IInputService`, вызывая каскадные `NullReferenceException`.
+`PlayerHealth` и `PlayerDeath` имеют атрибуты `[RequireComponent]`, автоматически добавляющие `PlayerAnimator` и `PlayerMove`. Без хелпера Unity добавит эти компоненты при `AddComponent<PlayerDeath>()` и они начнут тикать немедленно - до того как `ZenjexInjector` заполнит `ITimeService` и `IInputService`, вызывая каскад `NullReferenceException`.
 
-`CreatePlayerGameObject()` заранее добавляет `CharacterController`, стаб `Animator`, `PlayerAnimator` и `PlayerMove` в правильном порядке, затем **отключает** последние два, чтобы их `Update()`-циклы не работали во время тестов. Тест затем добавляет тестируемый компонент поверх этой стабильной основы.
+`CreatePlayerGameObject()` добавляет `CharacterController`, стаб `Animator`, `PlayerAnimator` и `PlayerMove` в правильном порядке, затем **отключает** последние два - их `Update()` не работает во время тестов.
 
 ---
 
@@ -79,71 +79,67 @@ public void TearDown()
 
 ### SaveData
 
-Тесты проверяют весь граф объекта `GameProgress` — каждая доменная секция тестируется независимо, а затем в композиции.
+**`GameProgressTests`** - свежий `GameProgress` проходит `IsValid()`, все секции не-null, дефолтно-сконструированный прогресс проваливает валидацию.
 
-**`GameProgressTests`** — валидирует, что свежесконструированный `GameProgress` проходит `IsValid()`, что все доменные секции не-null, и что пустой/дефолтно-сконструированный прогресс проваливает валидацию.
+**`PLayerStateTests`** и **`PlayerStatsTests`** - значения статов совпадают с данными мок-`IPlayerDataSubervice`, `IsValid()` возвращает false при нулевом критическом значении.
 
-**`PLayerStateTests`** и **`PlayerStatsTests`** — проверяют, что значения статов совпадают с данными мок-`IPlayerDataSubervice` и что `IsValid()` возвращает false когда любое критическое значение равно нулю.
+**`BuffsRegistryTests`** и **`BuffSaveEntryTests`** - сериализация снапшотов баффов с `RemainingDuration` и `BuffState`, плюс edge-case-файлы для null-реестров и нулевых списков.
 
-**`BuffsRegistryTests`** и **`BuffSaveEntryTests`** — проверяют сериализацию снапшотов баффов, включая `RemainingDuration` и `BuffState`, плюс edge-case-файлы для null-реестров и списков с нулевым количеством.
+**`EnemiesKilledTests`** - `HashSetData<string>` инициализируется корректно, ID спаунеров добавляются и запрашиваются.
 
-**`EnemiesKilledTests`** — проверяет корректную инициализацию `HashSetData<string>` и добавление/запрос ID спаунеров.
+**`SoulsCollectedTests`** - отслеживание количества, `LeftSpawners` `DictionaryData` стартует пустым.
 
-**`SoulsCollectedTests`** — проверяет отслеживание количества и что `LeftSpawners` `DictionaryData` инициализируется пустым.
-
-**`WorldDataTests`** и **`TransformOnLevelTests`** — проверяют целостность данных позиции/ротации и логику защиты `IsValid()` для `_initialSave`.
+**`WorldDataTests`** и **`TransformOnLevelTests`** - целостность позиции/ротации, логика защиты `IsValid()` для `_initialSave`.
 
 ### Инвентарь
 
-**`InventorySaveDataTests`** — проверяет количество слотов после `InitializeSlots`, что все слоты дефолтно пусты, и что повторный вызов `InitializeSlots` чисто перезаписывает предыдущий.
+**`InventorySaveDataTests`** - количество слотов после `InitializeSlots`, все дефолтно пусты, повторный вызов `InitializeSlots` перезаписывает чисто.
 
-**`InventorySlotDataTests`** — проверяет дефолты конструктора, логику `IsEmpty`, поведение `Set()` и `Clear()`.
+**`InventorySlotDataTests`** - дефолты конструктора, логика `IsEmpty`, поведение `Set()` и `Clear()`.
 
-**`InventoryServiceTests`** — интеграционные тесты `InventoryService`: добавление предметов, удаление, выбор слота и edge cases (добавление в полный инвентарь, стакинг идентичных предметов).
+**`InventoryServiceTests`** - добавление, удаление, выбор слота, edge cases (полный инвентарь, стакинг одинаковых предметов).
 
 ### Кастомные коллекции
 
-**`DictionaryDataTests`** — round-trip сериализации (добавить записи → `OnBeforeSerialize` → `OnAfterDeserialize` → проверить словарь), обработка null-ключей, отклонение дублирующих ключей, поведение `ForceSerialization()`.
+**`DictionaryDataTests`** - round-trip сериализации, обработка null-ключей, отклонение дубликатов, поведение `ForceSerialization()`.
 
-**`HashSetDataTests`** — та же схема для `HashSetData<T>`.
+**`HashSetDataTests`** - та же схема для `HashSetData<T>`.
 
-**`PairDataTests`** — проверяет равенство и сериализацию структуры `PairData<TKey, TValue>`.
+**`PairDataTests`** - равенство и сериализация `PairData<TKey, TValue>`.
 
 ### Кастомные типы
 
-**`Vector3DataTests`**, **`QuatDataTests`**, **`TransformDataTests`** — проверяют JSON round-trip, конвертацию в/из Unity-типов и edge cases (нулевые векторы, единичный кватернион).
-
-**`TransformOnLevelTests`**, **`WorldDataTests`** — тесты защиты `IsValid()` для типов данных сохранений.
+**`Vector3DataTests`**, **`QuatDataTests`**, **`TransformDataTests`** - JSON round-trip, конвертация в/из Unity-типов, edge cases (нулевые векторы, единичный кватернион).
 
 ### FastMath
 
-**`FMathTests`** — покрывает `FastSqrt`, `FastInvSqrt` (включая точный режим с двойной итерацией), `Clamp`, `FastNormalize`, `FastLength`, `FastDistance` и `DistanceSquared`. Все float-сравнения используют допуск `0.01f`. Один тест специально проверяет, что точный режим (`prescise: true`) точнее результата дефолтной одиночной итерации.
+**`FMathTests`** - `FastSqrt`, `FastInvSqrt` (включая точный режим с двойной итерацией), `Clamp`, `FastNormalize`, `FastLength`, `FastDistance`, `DistanceSquared`. Float-сравнения с допуском `0.01f`. Один тест явно проверяет, что точный режим (`prescise: true`) точнее одиночной итерации.
 
-**`FastMathExtensionsTests`** — покрывает методы расширения для `Vector3` и `float3`.
+**`FastMathExtensionsTests`** - методы расширения на `Vector3` и `float3`.
 
 ### DevConsole
 
-**`ConsoleStateTests`** — проверяет управление списком сообщений, применение фильтра и поведение `Clear()`.
+**`ConsoleStateTests`** - управление списком сообщений, применение фильтра, поведение `Clear()`.
 
-**`CommandHistoryTests`** — проверяет навигацию вверх/вниз по истории, поведение на границах (wrap-around) и защиту от пустой истории.
+**`CommandHistoryTests`** - навигация по истории вверх/вниз, wrap-around на границах, защита от пустой истории.
 
-**`DevConsoleServiceTests`** — интеграционный тест, проверяющий, что `Execute()` диспатчит в правильный `IConsoleCommand` и что неизвестные команды производят сообщение об ошибке.
+**`DevConsoleServiceTests`** - `Execute()` диспатчит в правильный `IConsoleCommand`; неизвестные команды дают сообщение об ошибке.
 
-Per-command тесты (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpCommandTests`, `LogStatsCommandTests`, `SetFPSCommandTests`, `ToggleUnityLogsCommandTests`) проверяют валидацию аргументов, содержимое выходных сообщений и побочные эффекты на мок-зависимостях.
+Per-command тесты (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpCommandTests`, `LogStatsCommandTests`, `SetFPSCommandTests`, `ToggleUnityLogsCommandTests`) - валидация аргументов, содержимое выходных сообщений, побочные эффекты на моках.
 
 ### Сервисы
 
-**`BuffTrackerServiceTests`** — проверяет `AddBuff`, `RemoveBuff`, `GetPlayerBuffs`, `WriteToProgress` (корректность снапшота, Disabled-баффы исключаются), `ReadProgress` (маршрутизация восстановления по `ActivationType`) и `Cleanup`.
+**`BuffTrackerServiceTests`** - `AddBuff`, `RemoveBuff`, `GetPlayerBuffs`, `WriteToProgress` (корректность снапшота, Disabled исключаются), `ReadProgress` (маршрутизация по `ActivationType`), `Cleanup`.
 
-**`DragDropServiceTests`** — проверяет регистрацию источника/цели перетаскивания, логику переноса и отклонение невалидного переноса.
+**`DragDropServiceTests`** - регистрация источника/цели, логика переноса, отклонение невалидного переноса.
 
-**`LootTrackerServiceTests`** — проверяет реактивные обновления счётчика лута и round-trip `WriteToProgress` / `ReadProgress`.
+**`LootTrackerServiceTests`** - реактивные обновления счётчика, round-trip `WriteToProgress` / `ReadProgress`.
 
-**`PersistentProgressServiceTests`** — проверяет, что `Progress` и `SystemSettings` корректно хранятся и извлекаются, и что `ProgressKey` и `SystemSettingsKey` различаются.
+**`PersistentProgressServiceTests`** - `Progress` и `SystemSettings` хранятся и извлекаются корректно, `ProgressKey` и `SystemSettingsKey` различаются.
 
 ### Расширения
 
-**`ArrayExtensionsTests`** и **`FunctionalExtensionsTests`** — проверяют цепочки `With<T>`, условный `With` и `Empty<T>` на массивах ссылочных типов.
+**`ArrayExtensionsTests`** и **`FunctionalExtensionsTests`** - цепочки `With<T>`, условный `With`, `Empty<T>` на массивах ссылочных типов.
 
 ---
 
@@ -151,78 +147,78 @@ Per-command тесты (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpComm
 
 ### Smoke
 
-**`MonoBehaviourSmokeTests`** — проверяет, что каждый критический `MonoBehaviour`-компонент может быть добавлен на `GameObject` без броска исключения: `PlayerHealth`, `PlayerDeath`, `EnemyHealth`, `EnemyDeath`, `SaveComponent`, `TriggerObserver`, `UniqueId`, `AsyncStartMonoBehaviour`. Составной тест добавляет все компоненты на один `GameObject` в одном блоке `Assert.DoesNotThrow`.
+**`MonoBehaviourSmokeTests`** - каждый критический `MonoBehaviour` подключается без броска исключения: `PlayerHealth`, `PlayerDeath`, `EnemyHealth`, `EnemyDeath`, `SaveComponent`, `TriggerObserver`, `UniqueId`, `AsyncStartMonoBehaviour`. Составной тест добавляет все сразу на один `GameObject` внутри одного `Assert.DoesNotThrow`.
 
-Тест `AsyncStartMonoBehaviour` специально проверяет, что `IsInitialized` по умолчанию `false` — компонент не должен самоинициализироваться.
+Тест `AsyncStartMonoBehaviour` проверяет, что `IsInitialized` по умолчанию `false` - компонент не должен самоинициализироваться.
 
-### Интеграция — Враги
+### Интеграция - Враги
 
-**`AggroTests`** — строит реальный компонент `Aggro` с зоной `TriggerObserver`-коллайдера и мок-`IMovableAgent`. Тесты: агент останавливается после `ManualStart()`; игрок входит в триггер → вызывается `ContinueFollowing()`; игрок покидает триггер → `StopFollowingImmediately()` НЕ вызывается немедленно (соблюдается `followDelay`); после ожидания дольше `followDelay` вызывается `StopFollowingImmediately()`; `Deactivate()` / `Activate()` переключают `enabled`; уничтожение объекта не бросает исключений.
+**`AggroTests`** - реальный `Aggro` с зоной `TriggerObserver` и мок-`IMovableAgent`. Тесты: агент останавливается после `ManualStart()`; игрок входит в триггер - вызывается `ContinueFollowing()`; выходит - `StopFollowingImmediately()` не вызывается немедленно (соблюдается `followDelay`); после ожидания дольше `followDelay` - вызывается; `Deactivate()` / `Activate()` переключают `enabled`; уничтожение объекта не бросает исключений.
 
-**`EnemyHealthTests`** — проверяет, что `TakeDamage` уменьшает `CurrentHealth` с зажимом на нуле; `Heal` увеличивает с зажимом на `MaxHealth`; observable `IsDead` срабатывает когда здоровье достигает нуля.
+**`EnemyHealthTests`** - `TakeDamage` снижает `CurrentHealth` (зажим на нуле); `Heal` поднимает (зажим на `MaxHealth`); observable `IsDead` срабатывает при нуле.
 
-**`EnemyDeathIntegrationTests`** — конструирует `EnemyHealth` и `EnemyDeath` на одном `GameObject`. Проверяет полный жизненный цикл: полное здоровье при старте, анимация смерти при нулевом здоровье, соблюдение `DisappearDelay` перед уничтожением `GameObject`.
+**`EnemyDeathIntegrationTests`** - `EnemyHealth` и `EnemyDeath` на одном `GameObject`. Полный цикл: полное здоровье при старте, анимация смерти при нуле, `DisappearDelay` соблюдается до уничтожения `GameObject`.
 
-### Интеграция — Игрок
+### Интеграция - Игрок
 
-**`PlayerHealthTests`** — зеркалит `EnemyHealthTests` для стороны игрока, включая сохранение/восстановление через `ReadProgress` / `WriteToProgress`.
+**`PlayerHealthTests`** - зеркало `EnemyHealthTests` для стороны игрока, включая сохранение/восстановление через `ReadProgress` / `WriteToProgress`.
 
-**`PlayerDeathTests`** — проверяет цепочку смерти: здоровье достигает нуля → анимация смерти → `GameStateMachine.EnterState<MainMenuState>()` вызывается после задержки смерти.
+**`PlayerDeathTests`** - здоровье нуль, анимация смерти, `GameStateMachine.EnterState<MainMenuState>()` вызывается после задержки смерти.
 
 ### Инфраструктура
 
-**`SaveComponentTests`** — проверяет, что `SaveComponent` вызывает `ISaveLoadService.SaveProgress()` при триггере метода `Save()`.
+**`SaveComponentTests`** - `SaveComponent` вызывает `ISaveLoadService.SaveProgress()` при триггере `Save()`.
 
-**`TriggerObserverTests`** — проверяет, что observables `OnTriggerEntered` и `OnTriggerExited` корректно срабатывают при входе/выходе коллайдера.
+**`TriggerObserverTests`** - observables `OnTriggerEntered` и `OnTriggerExited` срабатывают на входе/выходе коллайдера.
 
-**`AsyncStartMonoBehaviourTests`** — проверяет, что `IsInitialized` переходит в `true` после завершения `StartAsync()`.
+**`AsyncStartMonoBehaviourTests`** - `IsInitialized` переходит в `true` после завершения `StartAsync()`.
 
 ---
 
 ## Перфоманс-тесты
 
-Перфоманс-тесты используют **Unity Performance Testing Package** (`Measure.Method` и `Measure.Frames`).
+Все перфоманс-тесты через **Unity Performance Testing Package** (`Measure.Method` и `Measure.Frames`).
 
 ### `PlayerHealth_TakeDamage_PerformanceUnder1ms`
 
 ```
-Warmup count:      5 запусков
-Measurement count: 20 измерений
-Iterations per measurement: 1 (каждая итерация вызывает TakeDamage 100×)
+Warmup:       5 запусков
+Измерений:    20
+Итераций:     1 на измерение (каждая вызывает TakeDamage 100 раз)
 ```
 
-Базовая линия: здоровье игрока установлено в 1 000 000; каждый вызов вычитает 0.001, поэтому игрок не умирает в ходе измерения — это изолирует чистую стоимость метода от коллбэков цепочки смерти.
+Здоровье игрока - 1 000 000; каждый вызов вычитает 0.001, игрок не умирает - измеряется чистая стоимость метода без коллбэков цепочки смерти.
 
 ### `EnemyHealth_TakeDamage_PerformanceUnder1ms`
 
-Та же структура что и у теста игрока, применённая к `EnemyHealth` с `MaxHealth = 1 000 000`.
+Та же структура, применённая к `EnemyHealth` с `MaxHealth = 1 000 000`.
 
 ### `GameObject_CreateAndDestroy_WithComponents_Under5ms`
 
 ```
-Warmup count:      3
-Measurement count: 10
+Warmup:    3 запуска
+Измерений: 10
 ```
 
-Создаёт `GameObject` игрока со всеми необходимыми компонентами (через `CreatePlayerGameObject()`), затем вызывает `DestroyImmediate`. Измеряет накладные расходы полного пайплайна регистрации компонентов и инъекции при инстанцировании.
+Создаёт GameObject игрока со всеми компонентами через `CreatePlayerGameObject()`, затем `DestroyImmediate`. Измеряет накладные расходы полного пайплайна регистрации компонентов и инъекции.
 
 ### `FrameTime_WithActivePlayerHealth_IsStable`
 
 ```
-Warmup count:      5 кадров
-Measurement count: 20 кадров
+Warmup:    5 кадров
+Измерений: 20 кадров
 ```
 
-Использует `Measure.Frames()` для сэмплирования времени кадра с тикающим `PlayerHealth`-компонентом. Проверяется, что дисперсия frametime остаётся в пределах дефолтных допусков Unity Performance Testing Package.
+`Measure.Frames()` сэмплирует frametime с тикающим `PlayerHealth`. Дисперсия должна укладываться в дефолтные допуски Unity Performance Testing Package.
 
 ---
 
 ## Соглашения по тестированию
 
-- **Arrange–Act–Assert** — все тестовые методы следуют этой схеме без комментариев; структура очевидна из пустых строк.
-- **Изоляция фикстур** — каждый тестовый класс создаёт свежие объекты в `[SetUp]` / `[UnitySetUp]` и уничтожает их в `[TearDown]` / `[UnityTearDown]`. Между тестами нет общего состояния.
-- **Стратегия моков** — NSubstitute используется для всех интерфейсных моков. Конкретные зависимости, дешёвые в создании (ScriptableObjects, чистые C#-классы данных), инстанцируются напрямую, а не мокируются.
-- **Допуск** — float-сравнения используют `Is.EqualTo(x).Within(tolerance)`. FastMath-тесты используют `0.01f`; перфоманс-тесты полагаются на встроенную агрегацию сэмплов Package.
-- **Контракт `ZenjexTestBootstrap`** — каждый PlayMode-тест, работающий с `ZenjexBehaviour`, обязан вызвать `Initialize()` в setup и `Cleanup()` в teardown. Невызов `Cleanup()` вызывает утечку статического состояния.
+- **Arrange-Act-Assert** - все тесты следуют этой схеме; структура читается из пустых строк, комментарии не нужны.
+- **Изоляция фикстур** - каждый тестовый класс создаёт объекты в `[SetUp]` / `[UnitySetUp]` и уничтожает в `[TearDown]` / `[UnityTearDown]`. Общего состояния между тестами нет.
+- **Стратегия моков** - NSubstitute для интерфейсных моков. Дешёвые конкретные зависимости (ScriptableObjects, чистые data-классы) инстанцируются напрямую.
+- **Допуск** - float-сравнения через `Is.EqualTo(x).Within(tolerance)`. FastMath-тесты - `0.01f`.
+- **Контракт `ZenjexTestBootstrap`** - каждый PlayMode-тест с `ZenjexBehaviour` обязан вызвать `Initialize()` в setup и `Cleanup()` в teardown. Без `Cleanup()` - утечка статического состояния.
 
 <!-- 📸 Скриншот: Unity Test Runner с зелёными результатами всех тестов -->
