@@ -4,7 +4,7 @@
 
 ## Table of Contents
 - [Overview](#overview)
-- [Test Infrastructure — ZenjexTestBootstrap](#test-infrastructure--zenjextestbootstrap)
+- [Test Infrastructure - ZenjexTestBootstrap](#test-infrastructure---zenjextestbootstrap)
 - [Edit Mode Tests](#edit-mode-tests)
 - [Play Mode Tests](#play-mode-tests)
 - [Performance Tests](#performance-tests)
@@ -14,28 +14,28 @@
 
 ## Overview
 
-The project has **53 test files** split across two assemblies — `Code.Tests.EditMode` and `Code.Tests.PlayMode`. The test suite covers data integrity, service logic, MonoBehaviour integration, and performance benchmarks.
+The project has **53 test files** split across two assemblies: `Code.Tests.EditMode` and `Code.Tests.PlayMode`.
 
-| Assembly | Framework | Coverage focus |
+| Assembly | Framework | Focus |
 |---|---|---|
 | EditMode | NUnit + NSubstitute | Pure C# logic, data models, services |
 | PlayMode | NUnit + NSubstitute + Unity Test Framework | MonoBehaviour lifecycle, physics, integration chains |
-| Performance | Unity Performance Testing Package | Hot-path method timings, frame stability |
+| Performance | Unity Performance Testing Package | Hot-path timings, frame stability |
 
 ---
 
-## Test Infrastructure — ZenjexTestBootstrap
+## Test Infrastructure - ZenjexTestBootstrap
 
-All PlayMode tests that involve `ZenjexBehaviour` components require a minimal DI container to be present before `Awake()` fires. `ZenjexTestBootstrap` is a static helper that handles this cleanly.
+All PlayMode tests involving `ZenjexBehaviour` components need a minimal DI container before `Awake()` fires. `ZenjexTestBootstrap` handles this cleanly.
 
-### Initialising the container
+### Setting up the container
 
 ```csharp
 [UnitySetUp]
 public IEnumerator SetUp()
 {
     yield return ZenjexTestBootstrap.Initialize();
-    // DI container is now live — safe to add ZenjexBehaviour components
+    // Container is live - safe to add ZenjexBehaviour components
 }
 ```
 
@@ -52,7 +52,7 @@ builder.RegisterValue(Substitute.For<IGameLog>(), ...);
 builder.RegisterValue(Substitute.For<IAssetLoader>(), ...);
 ```
 
-All registered dependencies are NSubstitute mocks. If a component has a `[Zenjex]` field not registered here, `ZenjexInjector` logs an error but does not throw — tests are not silently broken.
+All registered dependencies are NSubstitute mocks. If a component has a `[Zenjex]` field not covered here, `ZenjexInjector` logs an error but doesn't throw, so tests don't fail silently from missing registrations.
 
 ### Tearing down
 
@@ -65,13 +65,13 @@ public void TearDown()
 }
 ```
 
-`Cleanup()` uses reflection to null out the static `ProjectRootInstaller.RootContainer` (it has a private setter), then destroys the installer `GameObject`. This is mandatory — the static field would otherwise leak into the next test class, causing false passes or unexpected failures.
+`Cleanup()` uses reflection to null out the static `ProjectRootInstaller.RootContainer` (private setter), then destroys the installer `GameObject`. Skipping this step causes static state to leak into the next test class.
 
 ### CreatePlayerGameObject helper
 
-`PlayerHealth` and `PlayerDeath` both carry `[RequireComponent]` attributes that auto-add `PlayerAnimator` and `PlayerMove`. Without the helper, Unity adds those components during `AddComponent<PlayerDeath>()`, and they start ticking immediately — before `ZenjexInjector` has filled `ITimeService` and `IInputService`, causing cascading `NullReferenceException`s.
+`PlayerHealth` and `PlayerDeath` both have `[RequireComponent]` attributes that auto-add `PlayerAnimator` and `PlayerMove`. Without the helper, Unity adds those components during `AddComponent<PlayerDeath>()` and they start ticking immediately - before `ZenjexInjector` has filled `ITimeService` and `IInputService`, causing cascading `NullReferenceException`s.
 
-`CreatePlayerGameObject()` pre-adds `CharacterController`, a stub `Animator`, `PlayerAnimator`, and `PlayerMove` in the correct order, then **disables** the last two so their `Update()` loops do not run during tests. The test then adds the component under test on top of this stable foundation.
+`CreatePlayerGameObject()` adds `CharacterController`, a stub `Animator`, `PlayerAnimator`, and `PlayerMove` in the right order, then **disables** the last two so their `Update()` loops don't run during tests.
 
 ---
 
@@ -79,71 +79,67 @@ public void TearDown()
 
 ### SaveData
 
-Tests verify the full `GameProgress` object graph — every domain section is tested independently and then composed.
+**`GameProgressTests`** - checks that a fresh `GameProgress` passes `IsValid()`, all domain sections are non-null, and a default-constructed progress fails validation.
 
-**`GameProgressTests`** — validates that a freshly constructed `GameProgress` passes `IsValid()`, that all domain sections are non-null, and that an empty/default-constructed progress fails validation.
+**`PLayerStateTests`** and **`PlayerStatsTests`** - verify stat values match the mock `IPlayerDataSubervice` data and that `IsValid()` returns false when any critical value is zero.
 
-**`PLayerStateTests`** and **`PlayerStatsTests`** — verify that stat values match the mock `IPlayerDataSubervice` data and that `IsValid()` fails when any critical value is zero.
+**`BuffsRegistryTests`** and **`BuffSaveEntryTests`** - verify buff snapshot serialisation including `RemainingDuration` and `BuffState`, plus edge-case files for null registries and zero-count lists.
 
-**`BuffsRegistryTests`** and **`BuffSaveEntryTests`** — verify serialisation of buff snapshots, including `RemainingDuration` and `BuffState`, plus edge-case files covering null registries and zero-count lists.
+**`EnemiesKilledTests`** - checks that `HashSetData<string>` initialises correctly and spawner IDs can be added and queried.
 
-**`EnemiesKilledTests`** — verifies that `HashSetData<string>` initialises correctly and that spawner IDs can be added and queried.
+**`SoulsCollectedTests`** - checks amount tracking and that `LeftSpawners` `DictionaryData` starts empty.
 
-**`SoulsCollectedTests`** — verifies amount tracking and that `LeftSpawners` `DictionaryData` starts empty.
-
-**`WorldDataTests`** and **`TransformOnLevelTests`** — verify position/rotation data integrity and the `IsValid()` guard logic for `_initialSave`.
+**`WorldDataTests`** and **`TransformOnLevelTests`** - verify position/rotation integrity and the `IsValid()` guard logic for `_initialSave`.
 
 ### Inventory
 
-**`InventorySaveDataTests`** — verifies slot count after `InitializeSlots`, that all slots default to empty, and that calling `InitializeSlots` a second time overwrites the first call cleanly.
+**`InventorySaveDataTests`** - slot count after `InitializeSlots`, all slots default empty, calling `InitializeSlots` twice overwrites cleanly.
 
-**`InventorySlotDataTests`** — verifies constructor defaults, `IsEmpty` logic, `Set()` and `Clear()` behaviour.
+**`InventorySlotDataTests`** - constructor defaults, `IsEmpty` logic, `Set()` and `Clear()` behaviour.
 
-**`InventoryServiceTests`** — integration tests for the `InventoryService`: adding items, removing items, slot selection, and edge cases (adding to a full inventory, stacking identical items).
+**`InventoryServiceTests`** - adding items, removing, slot selection, edge cases (full inventory, stacking identical items).
 
 ### Custom Collections
 
-**`DictionaryDataTests`** — serialisation round-trip (add entries → `OnBeforeSerialize` → `OnAfterDeserialize` → verify dictionary), null-key handling, duplicate-key rejection, `ForceSerialization()` behaviour.
+**`DictionaryDataTests`** - serialisation round-trip, null-key handling, duplicate-key rejection, `ForceSerialization()` behaviour.
 
-**`HashSetDataTests`** — same pattern applied to `HashSetData<T>`.
+**`HashSetDataTests`** - same pattern applied to `HashSetData<T>`.
 
-**`PairDataTests`** — verifies the `PairData<TKey, TValue>` struct equality and serialisation.
+**`PairDataTests`** - equality and serialisation of `PairData<TKey, TValue>`.
 
 ### Custom Types
 
-**`Vector3DataTests`**, **`QuatDataTests`**, **`TransformDataTests`** — verify JSON round-trip, conversion to/from Unity types, and edge cases (zero vectors, identity quaternion).
-
-**`TransformOnLevelTests`**, **`WorldDataTests`** — `IsValid()` guard tests for save data types.
+**`Vector3DataTests`**, **`QuatDataTests`**, **`TransformDataTests`** - JSON round-trip, conversion to/from Unity types, edge cases (zero vectors, identity quaternion).
 
 ### FastMath
 
-**`FMathTests`** — covers `FastSqrt`, `FastInvSqrt` (including the precise double-iteration mode), `Clamp`, `FastNormalize`, `FastLength`, `FastDistance`, and `DistanceSquared`. All float comparisons use a tolerance of `0.01f`. One test specifically verifies that the precise mode (`prescise: true`) is more accurate than the default single-iteration result.
+**`FMathTests`** - covers `FastSqrt`, `FastInvSqrt` (including precise double-iteration mode), `Clamp`, `FastNormalize`, `FastLength`, `FastDistance`, and `DistanceSquared`. Float comparisons use a tolerance of `0.01f`. One test explicitly checks that the precise mode (`prescise: true`) gives a tighter result than the single-iteration default.
 
-**`FastMathExtensionsTests`** — covers the extension methods on `Vector3` and `float3`.
+**`FastMathExtensionsTests`** - extension methods on `Vector3` and `float3`.
 
 ### DevConsole
 
-**`ConsoleStateTests`** — verifies message list management, filter application, and `Clear()` behaviour.
+**`ConsoleStateTests`** - message list management, filter application, `Clear()` behaviour.
 
-**`CommandHistoryTests`** — verifies up/down navigation through history entries, wrap-around at boundaries, and empty-history guard.
+**`CommandHistoryTests`** - up/down history navigation, wrap-around at boundaries, empty-history guard.
 
-**`DevConsoleServiceTests`** — integration test verifying that `Execute()` dispatches to the correct `IConsoleCommand` and that unknown commands produce an error message.
+**`DevConsoleServiceTests`** - `Execute()` dispatches to the right `IConsoleCommand`; unknown commands produce an error message.
 
-Per-command tests (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpCommandTests`, `LogStatsCommandTests`, `SetFPSCommandTests`, `ToggleUnityLogsCommandTests`) verify argument validation, output message content, and side effects on mock dependencies.
+Per-command tests (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpCommandTests`, `LogStatsCommandTests`, `SetFPSCommandTests`, `ToggleUnityLogsCommandTests`) - argument validation, output message content, side effects on mocks.
 
 ### Services
 
-**`BuffTrackerServiceTests`** — verifies `AddBuff`, `RemoveBuff`, `GetPlayerBuffs`, `WriteToProgress` (snap-shot correctness, Disabled buffs are excluded), `ReadProgress` (restore routing per `ActivationType`), and `Cleanup`.
+**`BuffTrackerServiceTests`** - `AddBuff`, `RemoveBuff`, `GetPlayerBuffs`, `WriteToProgress` (snapshot correctness, Disabled buffs excluded), `ReadProgress` (restore routing per `ActivationType`), `Cleanup`.
 
-**`DragDropServiceTests`** — verifies drag source/target registration, transfer logic, and invalid transfer rejection.
+**`DragDropServiceTests`** - drag source/target registration, transfer logic, invalid transfer rejection.
 
-**`LootTrackerServiceTests`** — verifies reactive loot count updates and `WriteToProgress` / `ReadProgress` round-trip.
+**`LootTrackerServiceTests`** - reactive loot count updates, `WriteToProgress` / `ReadProgress` round-trip.
 
-**`PersistentProgressServiceTests`** — verifies that `Progress` and `SystemSettings` are stored and retrieved correctly, and that the `ProgressKey` and `SystemSettingsKey` are distinct.
+**`PersistentProgressServiceTests`** - `Progress` and `SystemSettings` stored and retrieved correctly, `ProgressKey` and `SystemSettingsKey` are distinct.
 
 ### Extensions
 
-**`ArrayExtensionsTests`** and **`FunctionalExtensionsTests`** — verify `With<T>` chaining, conditional `With`, and `Empty<T>` on reference arrays.
+**`ArrayExtensionsTests`** and **`FunctionalExtensionsTests`** - `With<T>` chaining, conditional `With`, and `Empty<T>` on reference arrays.
 
 ---
 
@@ -151,78 +147,78 @@ Per-command tests (`ClearCommandTests`, `FilterLogsCommandTests`, `HelpCommandTe
 
 ### Smoke
 
-**`MonoBehaviourSmokeTests`** — verifies that every critical `MonoBehaviour` component can be added to a `GameObject` without throwing: `PlayerHealth`, `PlayerDeath`, `EnemyHealth`, `EnemyDeath`, `SaveComponent`, `TriggerObserver`, `UniqueId`, `AsyncStartMonoBehaviour`. A composite test adds all of them to a single `GameObject` in one `Assert.DoesNotThrow` block.
+**`MonoBehaviourSmokeTests`** - every critical `MonoBehaviour` component attaches without throwing: `PlayerHealth`, `PlayerDeath`, `EnemyHealth`, `EnemyDeath`, `SaveComponent`, `TriggerObserver`, `UniqueId`, `AsyncStartMonoBehaviour`. A composite test adds all of them to one `GameObject` inside a single `Assert.DoesNotThrow` block.
 
-The `AsyncStartMonoBehaviour` test specifically asserts that `IsInitialized` is `false` by default — it must not self-initialise.
+`AsyncStartMonoBehaviour` test asserts that `IsInitialized` is `false` by default - the component must not self-initialise.
 
-### Integration — Enemies
+### Integration - Enemies
 
-**`AggroTests`** — builds a real `Aggro` component with a `TriggerObserver` collider zone and a mock `IMovableAgent`. Tests: agent starts stopped after `ManualStart()`; player entering trigger calls `ContinueFollowing()`; player exiting trigger does NOT call `StopFollowingImmediately()` immediately (respects `followDelay`); after waiting longer than `followDelay`, `StopFollowingImmediately()` is called; `Deactivate()` / `Activate()` toggle `enabled`; destroying the object does not throw.
+**`AggroTests`** - builds a real `Aggro` component with a `TriggerObserver` collider zone and a mock `IMovableAgent`. Tests: agent stops after `ManualStart()`; player entering the trigger calls `ContinueFollowing()`; player leaving does NOT immediately call `StopFollowingImmediately()` (respects `followDelay`); after waiting longer than `followDelay`, `StopFollowingImmediately()` fires; `Deactivate()` / `Activate()` toggle `enabled`; destroying the object doesn't throw.
 
-**`EnemyHealthTests`** — verifies `TakeDamage` reduces `CurrentHealth`, clamping at zero; `Heal` increases it, clamping at `MaxHealth`; the `IsDead` observable fires when health reaches zero.
+**`EnemyHealthTests`** - `TakeDamage` reduces `CurrentHealth` (clamped at zero); `Heal` raises it (clamped at `MaxHealth`); `IsDead` observable fires when health hits zero.
 
-**`EnemyDeathIntegrationTests`** — constructs both `EnemyHealth` and `EnemyDeath` on the same `GameObject`. Verifies the full lifecycle: full health on start, death animation triggered when health reaches zero, `DisappearDelay` observed before `GameObject` is destroyed.
+**`EnemyDeathIntegrationTests`** - both `EnemyHealth` and `EnemyDeath` on one `GameObject`. Full lifecycle: full health on start, death animation on zero health, `DisappearDelay` respected before the `GameObject` is destroyed.
 
-### Integration — Player
+### Integration - Player
 
-**`PlayerHealthTests`** — mirrors `EnemyHealthTests` for the player side, including save/restore via `ReadProgress` / `WriteToProgress`.
+**`PlayerHealthTests`** - mirrors `EnemyHealthTests` for the player side, including save/restore via `ReadProgress` / `WriteToProgress`.
 
-**`PlayerDeathTests`** — verifies the death chain: health reaches zero → death animation triggered → `GameStateMachine.EnterState<MainMenuState>()` called after death delay.
+**`PlayerDeathTests`** - health reaches zero, death animation triggers, `GameStateMachine.EnterState<MainMenuState>()` fires after the death delay.
 
 ### Infrastructure
 
-**`SaveComponentTests`** — verifies that `SaveComponent` calls `ISaveLoadService.SaveProgress()` when its `Save()` method is triggered.
+**`SaveComponentTests`** - `SaveComponent` calls `ISaveLoadService.SaveProgress()` when `Save()` is triggered.
 
-**`TriggerObserverTests`** — verifies that `OnTriggerEntered` and `OnTriggerExited` observables fire correctly when a collider enters/exits.
+**`TriggerObserverTests`** - `OnTriggerEntered` and `OnTriggerExited` observables fire on collider enter/exit.
 
-**`AsyncStartMonoBehaviourTests`** — verifies that `IsInitialized` transitions to `true` after `StartAsync()` completes.
+**`AsyncStartMonoBehaviourTests`** - `IsInitialized` transitions to `true` after `StartAsync()` completes.
 
 ---
 
 ## Performance Tests
 
-Performance tests use the **Unity Performance Testing Package** (`Measure.Method` and `Measure.Frames`).
+All performance tests use the **Unity Performance Testing Package** (`Measure.Method` and `Measure.Frames`).
 
 ### `PlayerHealth_TakeDamage_PerformanceUnder1ms`
 
 ```
-Warmup count:      5 runs
-Measurement count: 20 measurements
-Iterations per measurement: 1 (each iteration calls TakeDamage 100×)
+Warmup:       5 runs
+Measurements: 20
+Iterations:   1 per measurement (each calls TakeDamage 100x)
 ```
 
-Baseline: player health set to 1 000 000; each call subtracts 0.001, so the player never dies during measurement, isolating the pure method cost from any death-chain callbacks.
+Player health is set to 1 000 000; each call subtracts 0.001, so the player never dies during measurement - isolates the pure method cost from any death-chain callbacks.
 
 ### `EnemyHealth_TakeDamage_PerformanceUnder1ms`
 
-Same structure as the player test, applied to `EnemyHealth` with `MaxHealth = 1 000 000`.
+Same structure, applied to `EnemyHealth` with `MaxHealth = 1 000 000`.
 
 ### `GameObject_CreateAndDestroy_WithComponents_Under5ms`
 
 ```
-Warmup count:      3
-Measurement count: 10
+Warmup:       3 runs
+Measurements: 10
 ```
 
-Creates a player `GameObject` with all required components (via `CreatePlayerGameObject()`) then calls `DestroyImmediate`. Measures the overhead of the full component registration and injection pipeline on instantiation.
+Creates a player `GameObject` with all required components via `CreatePlayerGameObject()`, then calls `DestroyImmediate`. Measures the full component registration and injection pipeline on instantiation.
 
 ### `FrameTime_WithActivePlayerHealth_IsStable`
 
 ```
-Warmup count:      5 frames
-Measurement count: 20 frames
+Warmup:       5 frames
+Measurements: 20 frames
 ```
 
-Uses `Measure.Frames()` to sample per-frame time with a live `PlayerHealth` component ticking. The assertion is that frame-time variance stays within Unity Performance Testing Package's default tolerance bands.
+`Measure.Frames()` samples per-frame time with a live `PlayerHealth` component ticking. Checks that frame-time variance stays within Unity Performance Testing Package default tolerance bands.
 
 ---
 
 ## Testing Conventions
 
-- **Arrange–Act–Assert** — all test methods follow this pattern without comments; the structure is clear from spacing.
-- **Fixture isolation** — every test class creates fresh objects in `[SetUp]` / `[UnitySetUp]` and destroys them in `[TearDown]` / `[UnityTearDown]`. No shared state between tests.
-- **Mock strategy** — NSubstitute is used for all interface mocks. Concrete dependencies that are cheap to construct (ScriptableObjects, plain C# data classes) are instantiated directly rather than mocked.
-- **Tolerance** — float comparisons use `Is.EqualTo(x).Within(tolerance)`. FastMath tests use `0.01f`; performance tests rely on the Package's built-in sample aggregation.
-- **`ZenjexTestBootstrap` contract** — every PlayMode test that touches `ZenjexBehaviour` must call `Initialize()` in set-up and `Cleanup()` in tear-down. Failing to call `Cleanup()` causes static state leakage.
+- **Arrange-Act-Assert** - all test methods follow this pattern; structure is clear from spacing alone, no comments needed.
+- **Fixture isolation** - each test class creates fresh objects in `[SetUp]` / `[UnitySetUp]` and destroys them in `[TearDown]` / `[UnityTearDown]`. No shared state between tests.
+- **Mock strategy** - NSubstitute for all interface mocks. Concrete dependencies that are cheap to construct (ScriptableObjects, plain data classes) are instantiated directly.
+- **Tolerance** - float comparisons use `Is.EqualTo(x).Within(tolerance)`. FastMath tests use `0.01f`.
+- **`ZenjexTestBootstrap` contract** - every PlayMode test touching `ZenjexBehaviour` must call `Initialize()` in setup and `Cleanup()` in teardown. Skipping `Cleanup()` leaks static state.
 
 <!-- 📸 Screenshot: Unity Test Runner with all tests passing, green -->
