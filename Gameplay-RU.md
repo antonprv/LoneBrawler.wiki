@@ -12,29 +12,29 @@
 
 ## Персонаж игрока
 
-Персонаж игрока — не монолитный компонент, а набор дискретных `MonoBehaviour`-классов с единственной ответственностью, каждый реализует один или несколько доменных интерфейсов.
+Персонаж разбит на дискретные `MonoBehaviour`-ы с единственной ответственностью, каждый реализует один или несколько доменных интерфейсов.
 
 ### Разбивка компонентов
 
 | Компонент | Интерфейс(ы) | Ответственность |
 |---|---|---|
-| `PlayerMove` | `IMovableAgent`, `IProgressReader`, `IProgressWriter` | Перемещение на CharacterController, вращение, API множителя скорости |
+| `PlayerMove` | `IMovableAgent`, `IProgressReader`, `IProgressWriter` | Перемещение через CharacterController, вращение, API множителя скорости |
 | `PlayerHealth` | `IHealth`, `IProgressReader`, `IProgressWriter` | Отслеживание HP, `TakeDamage`, `Heal`, API модификатора урона |
 | `PlayerDeath` | `IDeath` | Запускает анимацию смерти, ждёт `DeathDelay`, передаёт управление `MainMenuState` |
 | `PlayerAnimator` | `IAnimator`, `IAnimationStateReader` | Управляет Animator Controller на основе движения и состояния |
-| `PlayerBuffConsumer` | `IBuffConsumer`, `IBuffReceiver` | Связывает выбор в хотбаре с `BuffTrackerService.GetPlayerBuffs()` |
+| `PlayerBuffConsumer` | `IBuffConsumer`, `IBuffReceiver` | Направляет выбор в хотбаре к `BuffTrackerService.GetPlayerBuffs()` |
 
 ### Инициализация из сейва
 
-При загрузке уровня `GameFactory.CreatePlayer()` инстанциирует префаб игрока и вызывает `InformProgressReaders()` — это пушит текущий `GameProgress` во все `IProgressReader`, включая `PlayerMove` и `PlayerHealth`. Статы читаются из `PlayerStats` в сейве, поэтому скорость, урон и здоровье игрока при загрузке — именно те, что были в последней точке сохранения.
+При загрузке уровня `GameFactory.CreatePlayer()` инстанциирует префаб и вызывает `InformProgressReaders()`, который пушит текущий `GameProgress` в каждый `IProgressReader` - в том числе `PlayerMove` и `PlayerHealth`. Статы берутся из `PlayerStats` в сейве, поэтому скорость, урон и здоровье при загрузке в точности совпадают с последней точкой сохранения.
 
 ### API модификатора урона (`PlayerHealth`)
 
-`PlayerHealth` предоставляет `ApplyDamageModifier(float modifier)` и `RemoveDamageModifier(float modifier)`, чтобы `RageBuff` мог снижать входящий урон без хранения отдельного множителя вне компонента здоровья. Модификатор применяется мультипликативно до вычитания из текущего HP в `TakeDamage`.
+`PlayerHealth` имеет `ApplyDamageModifier(float modifier)` и `RemoveDamageModifier(float modifier)`, чтобы `RageBuff` снижал входящий урон без хранения отдельного множителя вне компонента здоровья. Модификатор применяется мультипликативно до вычитания из HP в `TakeDamage`.
 
 ### API множителя скорости (`PlayerMove`)
 
-`PlayerMove` предоставляет `ApplySpeedMultiplier(float multiplier)` и `RemoveSpeedMultiplier(float multiplier)`, используемые `SpeedBuff`. Множители стакаются мультипликативно и отслеживаются в списке, поэтому несколько систем, влияющих на скорость, не конфликтуют.
+`PlayerMove` имеет `ApplySpeedMultiplier(float multiplier)` и `RemoveSpeedMultiplier(float multiplier)`, используемые `SpeedBuff`. Множители стакаются мультипликативно и хранятся в списке - несколько систем, влияющих на скорость, не конфликтуют.
 
 <!-- 📸 Скриншот: иерархия компонентов игрока в инспекторе -->
 
@@ -49,33 +49,33 @@
 | `Aggro` | `IAggro` | Детекция близости через `TriggerObserver`, задержанное де-аггро |
 | `EnemyMovement` | `IMovableAgent` | NavMeshAgent-навигация к игроку |
 | `EnemyHealth` | `IHealth` | Отслеживание HP с `IEnemyStaticDataReceiver` для конфига |
-| `EnemyDeath` | `IEnemyDeath` | Анимация смерти, задержка, затем деспаун + дроп лута |
+| `EnemyDeath` | `IEnemyDeath` | Анимация смерти, задержка, деспаун, дроп лута |
 | `EnemyAttacker` | `IEnemyAttacker` | Управление кулдауном атаки, делегирование `IAttackBehaviour` |
-| `EnemyAnimator` | `IAnimator` | Animator Controller, управляемый движением и боевым состоянием |
+| `EnemyAnimator` | `IAnimator` | Animator Controller на основе движения и боевого состояния |
 | `EnemyLootSpawner` | `ILootSpawner`, `IProgressReader`, `IProgressWriter` | Отслеживает, был ли уже собран лут этого спаунера |
 
 ### Система аггро
 
-`Aggro` использует дочерний компонент `TriggerObserver` для детекции входа/выхода игрока из зоны аггро. При входе в триггер немедленно вызывает `IMovableAgent.ContinueFollowing()`. При выходе запускает корутин с `followDelay` — враг не останавливается мгновенно, а ждёт небольшое время, давая игроку возможность вернуться без рывкообразной остановки. Де-аггро происходит только если игрок всё ещё вне зоны по истечении задержки.
+`Aggro` использует дочерний `TriggerObserver` для детекции входа/выхода игрока из зоны. При входе сразу вызывает `IMovableAgent.ContinueFollowing()`. При выходе запускает корутин `followDelay` - враг не останавливается мгновенно, а ждёт, давая игроку шанс вернуться без рывкообразной остановки. Де-аггро срабатывает только если игрок всё ещё снаружи по истечении задержки.
 
-`Aggro` можно независимо `Activate()` и `Deactivate()`, позволяя логике спаунера отключать аггро до полной инициализации врага.
+`Aggro` можно `Activate()` и `Deactivate()` независимо - логика спаунера может отключить аггро до полной инициализации врага.
 
 ### Поведение атаки
 
-Атака вынесена за интерфейс `IAttackBehaviour`. Существуют две реализации:
+Атака вынесена за `IAttackBehaviour`. Две реализации:
 
-- **`MeleeAttackBehaviour`** — проверяет `ICheckAttackRange`, ждёт окна анимации атаки, затем наносит урон всем целям в `AttackRadius` до `MaxEnemiesHit`.
-- **`ProjectileAttackBehaviour`** — спаунит снаряд из пула объектов (`IProjectilePool`) в кадре триггера атаки, с опциональным VFX из `IVfxPool`.
+- **`MeleeAttackBehaviour`** - проверяет `ICheckAttackRange`, ждёт окна анимации атаки, наносит урон всем целям в `AttackRadius` до `MaxEnemiesHit`.
+- **`ProjectileAttackBehaviour`** - спаунит снаряд из пула (`IProjectilePool`) в кадре триггера атаки, с опциональным VFX из `IVfxPool`.
 
-Конкретная реализация выбирается для каждого врага в `EnemyStaticData` через enum `EnemyAttackType` — ни один класс врага не должен знать, какой режим атаки использует.
+Конкретная реализация выбирается per-тип врага в `EnemyStaticData` через enum `EnemyAttackType` - ни один класс врага не знает, какой режим использует.
 
 ### Пулинг объектов
 
-`ProjectilePool` и `VfxPool` прогреваются при загрузке уровня и управляются через интерфейсы `IProjectilePool` / `IVfxPool`. Возврат объекта в пул отключает его `GameObject` вместо уничтожения; получение из пула включает его и сбрасывает состояние.
+`ProjectilePool` и `VfxPool` прогреваются при загрузке уровня через интерфейсы `IProjectilePool` / `IVfxPool`. Возврат объекта в пул отключает его `GameObject`, а не уничтожает; получение из пула включает и сбрасывает состояние.
 
-### Статичные данные врага
+### Статические данные врага
 
-Все настроечные значения хранятся в ScriptableObject `EnemyStaticData`: `MaxHealth`, `AttackDamage`, `AttackRange`, `AttackRadius`, `AttackCooldown`, `MovementSpeed`, `DisappearDelay`, `EnemyTypeId`, `EnemyAttackType`. Загружаются при спауне через `StaticDataService` — в префабах врагов нет захардкоженных значений.
+Все настроечные значения в ScriptableObject `EnemyStaticData`: `MaxHealth`, `AttackDamage`, `AttackRange`, `AttackRadius`, `AttackCooldown`, `MovementSpeed`, `DisappearDelay`, `EnemyTypeId`, `EnemyAttackType`. Загружаются при спауне через `StaticDataService` - в префабах врагов нет захардкоженных значений.
 
 <!-- 📸 Скриншот: гизмо зоны аггро во вью сцены или инспектор EnemyStaticData -->
 
@@ -83,7 +83,7 @@
 
 ## Система душ
 
-`SoulsTrackerService` — авторитетный источник баланса душ во время игровой сессии.
+`SoulsTrackerService` - авторитетный источник баланса душ за сессию.
 
 ### Реактивный баланс
 
@@ -91,7 +91,7 @@
 public ReadOnlyReactiveProperty<int> SoulsRP { get; }
 ```
 
-HUD и UI магазина подписываются на `SoulsRP` через R3. Изменения propagate мгновенно без поллинга или ручного связывания событий в отдельных UI-классах.
+HUD и UI магазина подписываются на `SoulsRP` через R3. Изменения сразу приходят подписчикам без поллинга и ручного связывания событий.
 
 ### Атомарное списание
 
@@ -107,11 +107,11 @@ public bool TrySpendSouls(int amount)
 }
 ```
 
-Проверка и списание происходят в одном вызове метода. Если баланс недостаточен, возвращается `false` и состояние не изменяется. Вызывающий код (магазин, покупка способности) обязан явно обработать случай `false` — скрытого частичного списания нет.
+Проверка и списание - один вызов. Если баланса не хватает, возвращается `false` и ничего не меняется. Вызывающий код обязан обработать `false` явно - скрытого частичного списания нет.
 
 ### Персистентность
 
-`SoulsCollected.Amount` является частью `GameProgress` и сериализуется при каждом сохранении. `SoulsTrackerService.ReadProgress()` восстанавливает `_soulsRP.Value` при загрузке, так что реактивное свойство сразу синхронизировано с файлом сохранения.
+`SoulsCollected.Amount` - часть `GameProgress`, сериализуется при каждом сохранении. `SoulsTrackerService.ReadProgress()` восстанавливает `_soulsRP.Value` при загрузке - реактивное свойство сразу синхронизировано с файлом сохранения.
 
 <!-- 📸 Скриншот: счётчик душ в HUD, обновляющийся после убийства врага -->
 
@@ -125,20 +125,20 @@ public bool TrySpendSouls(int amount)
 
 ```
 Игрок входит в BoxCollider триггер
-    │
-    ▼  (one-shot защита: _triggered = true предотвращает двойное срабатывание)
-UpdateLastTeleportName()  → записывает uniqueName в WorldData
-UpdateLastTeleportTime()  → записывает DateTime.UtcNow.Ticks в WorldData
-SaveProgress()            → полное сохранение через SaveComponent
-LoadLevel(levelKey)       → GameStateMachine.EnterState<LoadLevelState, string>(levelKey)
+    |
+    v  (one-shot: _triggered = true предотвращает двойное срабатывание)
+UpdateLastTeleportName()  -> записывает uniqueName в WorldData
+UpdateLastTeleportTime()  -> записывает DateTime.UtcNow.Ticks в WorldData
+SaveProgress()            -> полное сохранение через SaveComponent
+LoadLevel(levelKey)       -> GameStateMachine.EnterState<LoadLevelState, string>(levelKey)
 ```
 
 ### Восстановление точки спауна
 
-Когда `LoadLevelState` загружает сцену назначения, он читает `WorldData.LastTeleportUniqueName` для поиска совпадающего `TeleportEnterMarker` в новой сцене. Игрок спаунится в позиции этого маркера. Если совпадающий маркер не найден (первое посещение или повреждённые данные), игрок спаунится в дефолтных `PlayerStartCoordinates` из `LevelStaticData`.
+Когда `LoadLevelState` загружает сцену назначения, читает `WorldData.LastTeleportUniqueName` и ищет совпадающий `TeleportEnterMarker` в новой сцене. Игрок спаунится в позиции маркера. Если маркер не найден (первое посещение или повреждённые данные), используются дефолтные `PlayerStartCoordinates` из `LevelStaticData`.
 
 ### UTC-метка времени
 
-`LastTeleportTimeUTC` хранит `DateTime.UtcNow.Ticks` вместо float-значения секунд. Ticks не зависят от платформы и переживают любые изменения часового пояса между сессиями. Метка времени используется для аналитики и будущих функций (например, телепорты с кулдауном).
+`LastTeleportTimeUTC` хранит `DateTime.UtcNow.Ticks`, а не float-секунды. Ticks не зависят от платформы и не ломаются при смене часового пояса. Метка используется для аналитики и будущих функций вроде телепортов с кулдауном.
 
 <!-- 📸 Скриншот: коллайдер LevelTeleportTrigger во вью сцены и совпадающий TeleportEnterMarker в сцене назначения -->
