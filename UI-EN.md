@@ -4,7 +4,7 @@
 
 ## Table of Contents
 - [Window System](#window-system)
-- [Dev Console — MVVM](#dev-console--mvvm)
+- [Dev Console - MVVM](#dev-console---mvvm)
 - [HUD](#hud)
 - [Health Bars & Damage Popups](#health-bars--damage-popups)
 - [Loading Screen](#loading-screen)
@@ -16,7 +16,7 @@
 
 ### WindowService
 
-`WindowService` (implementing `IWindowService`) is the single entry point for opening UI windows. It receives `IUIFactory` via constructor injection and delegates all creation work to it.
+`WindowService` (implementing `IWindowService`) is the single entry point for opening UI windows. It takes `IUIFactory` through constructor injection and hands all creation work to it.
 
 ```csharp
 public void Open(WindowTypeId typeId, Button openButton)
@@ -36,13 +36,13 @@ public void Open(WindowTypeId typeId, Button openButton)
 
 ### UIFactory & Addressables
 
-`IUIFactory` creates windows by loading their prefabs on demand through Addressables. Window prefabs are mapped in `WindowsManifest` — a ScriptableObject registry that maps `WindowTypeId` enum values to `AssetReference` entries. This means no window prefab is in memory until `Open()` is called for it.
+`IUIFactory` creates windows by loading their prefabs on demand through Addressables. Window prefabs are mapped in `WindowsManifest` - a ScriptableObject registry that links `WindowTypeId` enum values to `AssetReference` entries. No window prefab sits in memory until `Open()` is called for it.
 
-`ConstructorContext.FromButton` passes the opening button's `RectTransform` to the window factory, allowing windows to animate from the button position if needed.
+`ConstructorContext.FromButton` passes the opening button's `RectTransform` to the window factory so windows can animate from the button position if needed.
 
 ### WindowBase
 
-`WindowBase` is the abstract base class for all windows. It provides `Open()` / `Close()` with LeanTween-driven scale/fade animations, and `DestroyOnClose()` to release the Addressables handle when the window is dismissed.
+`WindowBase` is the abstract base for all windows. It has `Open()` and `Close()` with LeanTween scale/fade animations, and `DestroyOnClose()` to release the Addressables handle when the window is dismissed.
 
 Supported window types: `Shop`, `Inventory`, `MainMenu`, `Credits`.
 
@@ -50,47 +50,47 @@ Supported window types: `Shop`, `Inventory`, `MainMenu`, `Credits`.
 
 ---
 
-## Dev Console — MVVM
+## Dev Console - MVVM
 
-The developer console is the most architecturally complex UI component in the project. It is split into four layers following strict MVVM separation.
+The developer console is the architecturally most layered UI component in the project. It follows strict MVVM separation across four layers.
 
 ### Model layer
 
-**`ConsoleState`** — owns the message list (`List<string>`) and the active filter string. Exposes `AddMessage(string, ConsoleMessageType)`, `ClearMessages()`, `SetFilter(string)`, and `IReadOnlyList<string> FilteredMessages`. Filtering is applied lazily on read, not on write.
+**`ConsoleState`** - owns the message list (`List<string>`) and the active filter string. Has `AddMessage`, `ClearMessages`, `SetFilter`, and `IReadOnlyList<string> FilteredMessages`. Filtering applies lazily on read, not on write.
 
-**`CommandHistory`** — a circular buffer of previously executed command strings. Exposes `NavigateUp()` and `NavigateDown()` to walk through history, and `Push(string)` to add an entry. Duplicate consecutive entries are deduplicated.
+**`CommandHistory`** - a circular buffer of previously executed commands. `NavigateUp()` and `NavigateDown()` walk through history; `Push(string)` adds an entry. Consecutive duplicates are deduplicated.
 
-**`MobileKeyboard`** — platform abstraction that wraps `TouchScreenKeyboard`. On desktop this is a no-op; on mobile it manages keyboard open/close lifecycle.
+**`MobileKeyboard`** - platform abstraction over `TouchScreenKeyboard`. On desktop this is a no-op; on mobile it manages keyboard open/close.
 
 ### ViewModel layer
 
-**`ConsoleViewModel`** — coordinates all model mutations and exposes the current state to the View layer:
+**`ConsoleViewModel`** coordinates model mutations and exposes state to the View:
 
 ```csharp
 public IReadOnlyList<string> Messages => _state.FilteredMessages;
 public string InputText { get; private set; }
 public bool IsVisible { get; private set; }
 
-public void Submit()     // parses input, adds to history, dispatches to IDevConsole
+public void Submit()
 public void ToggleVisibility()
 public void NavigateHistory(bool up)
 ```
 
-The ViewModel does not reference any Unity UI types — it operates only on C# data, making it fully unit-testable without a running Unity scene.
+The ViewModel has no Unity UI references - it's pure C# data, fully unit-testable without a running scene.
 
 ### View layer
 
-**`ConsoleRenderer`** — renders the entire console UI using IMGUI (`GUILayout`). It draws a header, a scrollable message area, and an input text field. The scroll position is managed by `ScrollDragHandler`, which intercepts touch drag events on mobile and translates them into `Vector2` scroll deltas for `GUILayout.BeginScrollView`.
+**`ConsoleRenderer`** - renders the entire console UI via IMGUI (`GUILayout`): header, scrollable message area, input field. Scroll position is managed by `ScrollDragHandler`, which intercepts touch drag events on mobile and converts them to `Vector2` scroll deltas for `GUILayout.BeginScrollView`.
 
-**`ConsoleStyles`** — caches all `GUIStyle` instances (box, label, text field, scroll view). GUIStyle creation is expensive; caching eliminates allocation on every `OnGUI` frame.
+**`ConsoleStyles`** - caches all `GUIStyle` instances. Creating styles is expensive; caching removes the allocation from every `OnGUI` frame.
 
-**`PlatformService`** — provides `IsMobile` and `GetConsoleRootRect()`. On mobile, the console rect is offset upward to avoid the soft keyboard. On desktop, it fills the top 40% of the screen.
+**`PlatformService`** - provides `IsMobile` and `GetConsoleRootRect()`. On mobile the console rect shifts up to clear the soft keyboard. On desktop it fills the top 40% of the screen.
 
 ### Controller layer
 
-**`DevConsoleController`** — a `ZenjexBehaviour` `MonoBehaviour` that wires the ViewModel to the View. It calls `ConsoleRenderer.Render()` from `OnGUI()`, forwards Unity Input events (keyboard open/close, submit key) to the ViewModel, and manages `MobileKeyboard` lifecycle.
+**`DevConsoleController`** - a `ZenjexBehaviour` `MonoBehaviour` that wires ViewModel to View. Calls `ConsoleRenderer.Render()` from `OnGUI()`, forwards Unity Input events to the ViewModel, and manages `MobileKeyboard` lifecycle.
 
-**`ConsoleButtonController`** — a separate `MonoBehaviour` placed on the mobile toggle button. On tap it calls `ViewModel.ToggleVisibility()`.
+**`ConsoleButtonController`** - a separate `MonoBehaviour` on the mobile toggle button. Tap calls `ViewModel.ToggleVisibility()`.
 
 ### Available commands
 
@@ -98,18 +98,18 @@ The ViewModel does not reference any Unity UI types — it operates only on C# d
 |---|---|---|
 | `clear` | `clear` | Clears the message list |
 | `help` | `help` | Lists all registered commands |
-| `filter` | `filter <text>` | Filters visible messages by text |
-| `toggle_unity_logs` | `toggle_unity_logs` | Enables/disables Unity Debug.Log forwarding |
-| `export_logs` | `export_logs` | Exports log history to a file |
-| `log_stats` | `log_stats` | Prints current FPS, memory usage |
+| `filter` | `filter <text>` | Filters visible messages |
+| `toggle_unity_logs` | `toggle_unity_logs` | Toggles Unity Debug.Log forwarding |
+| `export_logs` | `export_logs` | Exports log history to file |
+| `log_stats` | `log_stats` | Prints current FPS, memory |
 | `set_fps` | `set_fps <value>` | Sets `Application.targetFrameRate` |
 | `stat_fps` | `stat_fps` | Toggles on-screen FPS counter |
-| `add_souls` | `add_souls <amount>` | Adds souls to the player balance |
-| `load_level` | `load_level <levelName>` | Saves current progress and loads the named level |
-| `quit_to_menu` | `quit_to_menu` | Returns to the main menu |
+| `add_souls` | `add_souls <amount>` | Adds souls to player balance |
+| `load_level` | `load_level <levelName>` | Saves and loads the named level |
+| `quit_to_menu` | `quit_to_menu` | Returns to main menu |
 | `pause_game` | `pause_game` | Toggles `Time.timeScale` between 0 and 1 |
 | `reset_game` | `reset_game` | Clears all save data and restarts |
-| `warp_player` | `warp_player <x> <y> <z>` | Teleports the player to world coordinates |
+| `warp_player` | `warp_player <x> <y> <z>` | Teleports player to world coordinates |
 
 <!-- 📸 Screenshot: Dev console open in-game showing command output -->
 
@@ -117,9 +117,9 @@ The ViewModel does not reference any Unity UI types — it operates only on C# d
 
 ## HUD
 
-`HudView` is a `ZenjexBehaviour` that manages the in-game heads-up display. It holds references to the souls counter label, health bar, and hotbar. On `OnAwake()` it subscribes to `ISoulsTrackerService.SoulsRP` and updates the counter text reactively.
+`HudView` is a `ZenjexBehaviour` that manages the in-game heads-up display. In `OnAwake()` it subscribes to `ISoulsTrackerService.SoulsRP` and updates the counter text reactively.
 
-The HUD subscribes to player health via `IHealth.HealthRP` and drives the health bar fill amount. No polling occurs — every update is push-based from reactive properties.
+The HUD subscribes to player health via `IHealth.HealthRP` and drives the health bar fill amount. Every update is push-based - no polling.
 
 <!-- 📸 Screenshot: HUD layout in-game showing health bar, souls counter, and hotbar -->
 
@@ -129,13 +129,13 @@ The HUD subscribes to player health via `IHealth.HealthRP` and drives the health
 
 ### HealthBar
 
-`HealthBar` is a world-space UI element attached to a character. `LookAtCamera` rotates the bar to always face the main camera. Health changes drive the `Image.fillAmount` via a subscription to `IHealth.HealthRP`.
+`HealthBar` is a world-space UI element attached to a character. `LookAtCamera` rotates the bar to always face the main camera. Health changes drive `Image.fillAmount` via subscription to `IHealth.HealthRP`.
 
-Enemy health bars are shown only when the enemy is damaged or in combat — they fade out when the enemy is at full health. `LeanTween` drives the fade animation.
+Enemy health bars are visible only when the enemy is damaged or in combat - they fade out at full health. `LeanTween` drives the fade.
 
 ### TextPopup
 
-`TextPopup` spawns floating text above a character on events like damage taken, heal, or soul collection. Text moves upward and fades using `LeanTween`, then the `GameObject` is returned to a pool. Font size and colour are set per popup type (damage = red, heal = green, souls = yellow).
+`TextPopup` spawns floating text above a character on events like damage, heal, or soul collection. Text moves upward and fades via `LeanTween`, then the `GameObject` returns to a pool. Font size and colour are set per popup type: damage is red, heal is green, souls are yellow.
 
 <!-- 📸 Screenshot: Enemy health bar and floating damage numbers in combat -->
 
@@ -143,9 +143,9 @@ Enemy health bars are shown only when the enemy is damaged or in combat — they
 
 ## Loading Screen
 
-`LoadingCurtain` (implementing `ILoadScreen`) is a full-screen overlay used during scene transitions. It provides `Show()` and `Hide()` methods, both driven by `LeanTween` alpha tweens on a `CanvasGroup`. `Show()` blocks input while the curtain is visible.
+`LoadingCurtain` (implementing `ILoadScreen`) is a full-screen overlay used during scene transitions. `Show()` and `Hide()` run LeanTween alpha tweens on a `CanvasGroup`. `Show()` blocks input while the curtain is up.
 
-The curtain is instantiated by `InstallerFactory.CreateLoadingScreenRoutine()` and marked `DontDestroyOnLoad`, so it persists across all scene loads and is never destroyed during a session.
+The curtain is created by `InstallerFactory.CreateLoadingScreenRoutine()` and marked `DontDestroyOnLoad`, so it persists across all scene loads for the entire session.
 
 <!-- 📸 Screenshot: Loading screen curtain transitioning between scenes -->
 
@@ -155,8 +155,8 @@ The curtain is instantiated by `InstallerFactory.CreateLoadingScreenRoutine()` a
 
 ### HideButtonsOnPC
 
-`HideButtonsOnPC` is a simple `MonoBehaviour` that checks `Application.isMobilePlatform` on `Awake()` and disables a list of mobile-only UI `GameObject`s (virtual joystick, touch buttons, etc.) on desktop builds. No Update loop — single `Awake()` call.
+`HideButtonsOnPC` checks `Application.isMobilePlatform` in `Awake()` and disables mobile-only `GameObject`s (virtual joystick, touch buttons, etc.) on desktop builds. Single `Awake()` call, no Update loop.
 
 ### CloudSaveSystemButton
 
-`CloudSaveSystemButton` is a UI button component that initiates a manual cloud save push on tap. It disables itself while the async push is in progress to prevent double-taps, then re-enables on completion or error.
+`CloudSaveSystemButton` is a UI button that kicks off a manual cloud save push on tap. It disables itself while the async push is running to prevent double-taps, then re-enables on completion or error.
