@@ -1,6 +1,6 @@
 [🇬🇧 English](Zenjex-EN) &nbsp;|&nbsp; [🇷🇺 Русский](Zenjex-RU)
 
-# Zenjex — DI Framework
+# Zenjex - DI Framework
 
 > GitHub: [antonprv/Zenjex](https://github.com/antonprv/Zenjex) · Документация: [antonprv.github.io/zenjex-website](https://antonprv.github.io/zenjex-website/docs.html)
 
@@ -14,22 +14,21 @@
 - [IInitializable](#iinitializable)
 - [Рантаймовое инстанцирование](#рантаймовое-инстанцирование)
 - [Редакторный дебаггер](#редакторный-дебаггер)
-- [Справочник по порядкам выполнения](#справочник-по-порядкам-выполнения)
 
 ---
 
 ## Что такое Zenjex
 
-Zenjex - собственный DI-фреймворк, написанный с нуля для этого проекта и впоследствии выпущенный как open-source. Предоставляет **Zenject-совместимый API** поверх контейнера **Reflex**, добавляя Unity-специфичную механику инъекции, которую Reflex не предоставляет нативно:
+Zenjex - собственный DI-фреймворк, написанный с нуля для этого проекта и впоследствии открытый. Он надстраивается над контейнером **Reflex**, добавляя Zenject-подобный API и Unity-специфичную механику инъекции, которой в Reflex нет:
 
-- Инъекция полей / свойств / методов по атрибуту `[Zenjex]`
+- Инъекция полей, свойств и методов через атрибут `[Zenjex]`
 - Три прохода автоматической инъекции по сцене с дедупликацией
-- Базовый класс `ZenjexBehaviour` с гарантией инъекции до `Awake`
+- Базовый класс `ZenjexBehaviour` - гарантированная инъекция до `Awake`
 - Хук жизненного цикла `IInitializable`
 - `ZenjexSceneContext` для scene-scoped sub-контейнеров
 - Встроенный редакторный дебаггер
 
-Фреймворк поставляется как отдельный Unity-пакет и переиспользуется в разных проектах.
+Фреймворк поставляется отдельным Unity-пакетом и переиспользуется в разных проектах.
 
 ---
 
@@ -37,7 +36,7 @@ Zenjex - собственный DI-фреймворк, написанный с �
 
 ### Атрибут `[Zenjex]`
 
-Пометьте любое приватное readonly-поле, свойство или метод атрибутом `[Zenjex]` для запроса инъекции:
+Поставьте `[Zenjex]` на любое приватное readonly-поле, свойство или метод - и зависимость будет заполнена автоматически:
 
 ```csharp
 public class PlayerMove : ZenjexBehaviour
@@ -53,16 +52,16 @@ public class PlayerMove : ZenjexBehaviour
 }
 ```
 
-`ZenjexInjector` кеширует результат рефлексии по типу в `Dictionary<Type, TypeZenjexInfo>`, поэтому сканирование `GetFields` / `GetProperties` / `GetMethods` выполняется ровно один раз на тип за время жизни приложения.
+`ZenjexInjector` кеширует результат рефлексии в `Dictionary<Type, TypeZenjexInfo>`, поэтому `GetFields`, `GetProperties` и `GetMethods` вызываются ровно один раз за время жизни приложения.
 
 ### RootContext
 
-`RootContext` - статический фасад над `ProjectRootInstaller.RootContainer`. Предоставляет три члена:
+`RootContext` - статический фасад над `ProjectRootInstaller.RootContainer`:
 
 ```csharp
-RootContext.Runtime      // живой Container — для постинициализационных биндингов
-RootContext.HasInstance  // проверка перед резолвом
-RootContext.Resolve<T>() // типизированный резолв
+RootContext.Runtime       // живой Container - для постинициализационных биндингов
+RootContext.HasInstance   // проверка перед резолвом
+RootContext.Resolve<T>()  // типизированный резолв
 RootContext.Resolve(Type) // нетипизированный резолв (внутри ZenjexInjector)
 ```
 
@@ -70,39 +69,39 @@ RootContext.Resolve(Type) // нетипизированный резолв (вн
 
 ## Проходы инъекции
 
-`ZenjexRunner` подписывается на три события при `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` и управляет всей инъекцией на уровне сцен автоматически.
+`ZenjexRunner` подписывается на три события при `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` и берёт на себя всю инъекцию на уровне сцен.
 
-### Проход 1 — `OnContainerReady`
+### Проход 1 - `OnContainerReady`
 
-Срабатывает **синхронно внутри `ProjectRootInstaller.Awake()`** с `ExecutionOrder -280`. К моменту когда любой другой `Awake()` в сцене запустится (порядок выполнения > -280), `ZenjexRunner.OnContainerReady` уже обошёл все корневые `GameObject`-ы во всех загруженных сценах и инжектировал все `[Zenjex]`-поля.
+Срабатывает **синхронно внутри `ProjectRootInstaller.Awake()`** с `ExecutionOrder -280`. К моменту, когда любой другой `Awake()` в сцене запускается (порядок выполнения выше -280), `ZenjexRunner` уже обошёл все корневые `GameObject`-ы во всех загруженных сценах и заполнил все `[Zenjex]`-поля.
 
-Это наиболее распространённый и чистый путь инъекции.
+Это стандартный путь для подавляющего большинства компонентов.
 
-### Проход 2 — `OnGameLaunched`
+### Проход 2 - `OnGameLaunched`
 
-Срабатывает **после завершения `InstallGameInstanceRoutine()`** и вызова `LaunchGame()`. Используется для объектов, зависящих от биндингов, добавленных в ходе асинхронной настройки - например, сервисов, регистрируемых только после загрузки Addressables.
+Срабатывает после завершения `InstallGameInstanceRoutine()` и вызова `LaunchGame()`. Покрывает объекты, зависящие от биндингов, добавленных в ходе асинхронной настройки - например, сервисов, зарегистрированных только после загрузки Addressables.
 
-### Проход 3 — `SceneManager.sceneLoaded`
+### Проход 3 - `SceneManager.sceneLoaded`
 
-Срабатывает для **аддитивно загруженных сцен после запуска**. Поскольку Unity к этому моменту уже вызвал `Awake()` на `MonoBehaviour`-компонентах новой сцены, инъекция происходит *после* `Awake()`. `ZenjexRunner` выдаёт предупреждение `ZNX-LATE` в консоли для каждого такого компонента, направляя разработчика использовать `ZenjexBehaviour` для гарантированного тайминга.
+Срабатывает для сцен, загруженных аддитивно после запуска. Unity к этому моменту уже вызвал `Awake()` на объектах новой сцены, поэтому инъекция происходит после `Awake()`. `ZenjexRunner` выводит предупреждение `ZNX-LATE` в консоль для каждого такого компонента - сигнал перевести его на `ZenjexBehaviour`.
 
 ### Дедупликация
 
-Каждый инжектированный инстанс записывается по `GetInstanceID()` в `HashSet<int>`. Перед инъекцией `ZenjexRunner` проверяет этот сет - если ID присутствует, объект пропускается. `ZenjexBehaviour.Awake()` вызывает `ZenjexRunner.MarkInjected(this)`, предрегистрируя себя, так что ни один проход его больше не обрабатывает.
+Каждый инжектированный инстанс записывается по `GetInstanceID()` в `HashSet<int>`. До инъекции `ZenjexRunner` проверяет сет - если ID уже есть, объект пропускается. `ZenjexBehaviour.Awake()` вызывает `ZenjexRunner.MarkInjected(this)`, предрегистрируя себя, - ни один последующий проход его не тронет.
 
 ```
 Проход 1 инжектирует:  Компонент A (plain MonoBehaviour)
-ZenjexBehaviour.Awake инжектирует: Компонент B → MarkInjected(B)
+ZenjexBehaviour.Awake инжектирует: Компонент B -> MarkInjected(B)
 Проход 2 инжектирует:  Компонент C (зависит от позднего биндинга)
-                       Компонент B → пропущен (уже в HashSet)
-Проход 3 инжектирует:  Компонент D (аддитивная сцена) → предупреждение ZNX-LATE
+                       Компонент B -> пропущен (уже в HashSet)
+Проход 3 инжектирует:  Компонент D (аддитивная сцена) -> ZNX-LATE
 ```
 
 ---
 
 ## ZenjexBehaviour
 
-`ZenjexBehaviour` - рекомендуемый базовый класс для любого `MonoBehaviour`, использующего `[Zenjex]`-инъекцию. Запускается с `ExecutionOrder -100` (позже `ProjectRootInstaller` с -280, но раньше дефолтного 0), поэтому контейнер всегда готов.
+`ZenjexBehaviour` - рекомендуемый базовый класс для любого `MonoBehaviour` с `[Zenjex]`. Запускается с `ExecutionOrder -100` - позже `ProjectRootInstaller` с -280, но раньше дефолтного 0, контейнер к этому моменту всегда готов.
 
 ```csharp
 [DefaultExecutionOrder(-100)]
@@ -122,9 +121,9 @@ public abstract class ZenjexBehaviour : MonoBehaviour
 }
 ```
 
-**Переопределяйте `OnAwake()` вместо `Awake()`** - к моменту запуска `OnAwake()` каждое `[Zenjex]`-поле гарантированно не-null.
+**Переопределяйте `OnAwake()` вместо `Awake()`** - к его вызову все `[Zenjex]`-поля гарантированно не-null.
 
-Для plain `MonoBehaviour`-классов (не наследующих `ZenjexBehaviour`) Проход 1 покрывает инъекцию если компонент присутствует в сцене при старте. Для динамически инстанциированных plain `MonoBehaviour` вызовите `ZenjexRunner.InjectGameObject(go)` вручную.
+Для plain `MonoBehaviour`-классов без наследования от `ZenjexBehaviour` Проход 1 покрывает инъекцию если компонент есть в сцене при старте. Для динамически созданных - вызовите `ZenjexRunner.InjectGameObject(go)` сразу после `Instantiate`.
 
 ---
 
@@ -135,12 +134,12 @@ public abstract class ZenjexBehaviour : MonoBehaviour
 ### Базовый биндинг типа
 
 ```csharp
-// Интерфейс → конкретный тип, lazy синглтон
+// Интерфейс -> конкретный тип, lazy синглтон
 builder.Bind<ISaveLoadService>()
        .To<SaveLoadService>()
        .AsSingle();
 
-// Eager синглтон (создаётся сразу при сборке контейнера)
+// Eager синглтон - создаётся при сборке контейнера, а не при первом резолве
 builder.Bind<IGameStateMachine>()
        .To<GameStateMachine>()
        .BindInterfacesAndSelf()
@@ -167,11 +166,11 @@ builder.Bind<CameraFollow>()
        .NonLazy();
 ```
 
-`UnderTransformGroup` создаёт именованный родительский `GameObject` и парентит инстанциированный префаб под него, поддерживая порядок в иерархии сцены.
+`UnderTransformGroup` создаёт именованный родительский `GameObject` и перемещает инстанцированный префаб под него - иерархия сцены остаётся аккуратной.
 
 ### Конструктор со смешанными аргументами
 
-Некоторым сервисам нужны и контейнерные зависимости, и явные значения (например, ссылка на заспауненный префаб). `WithArguments` передаёт явные значения; остальные параметры конструктора резолвятся из контейнера:
+Некоторым сервисам нужны и контейнерные зависимости, и явные значения - например, ссылка на заспауненный префаб. `WithArguments` берёт явные; остальные параметры конструктора резолвятся из контейнера:
 
 ```csharp
 builder.Bind<InputService>()
@@ -182,13 +181,13 @@ builder.Bind<InputService>()
 
 ### Scoped биндинги
 
-`CopyIntoDirectSubContainers()` помечает биндинг как scoped - каждый sub-контейнер сцены (создаваемый `SceneInstaller`) получает собственный инстанс:
+`CopyIntoDirectSubContainers()` делает биндинг scoped - каждый scene sub-контейнер, построенный `SceneInstaller`, получает свой инстанс:
 
 ```csharp
 builder.Bind<LevelProgressWatcher>()
        .BindInterfacesAndSelf()
        .CopyIntoDirectSubContainers()
-       .AsSingle(); // scoped синглтон на sub-контейнер
+       .AsSingle();
 ```
 
 ### Справочник по лайфтаймам
@@ -197,12 +196,12 @@ builder.Bind<LevelProgressWatcher>()
 |---|---|---|
 | `AsSingle()` / `AsSingleton()` | Singleton | Lazy |
 | `NonLazy()` / `AsEagerSingleton()` | Singleton | Eager |
-| `AsTransient()` | Transient | Lazy (новый инстанс на каждый резолв) |
+| `AsTransient()` | Transient | Новый инстанс на каждый резолв |
 | `CopyIntoDirectSubContainers().AsSingle()` | Scoped | Lazy на sub-контейнер |
 
 ### Постинициализационный рантаймовый биндинг
 
-После сборки контейнера `RootContext.Runtime` даёт прямой доступ для регистрации значений, обнаруженных в рантайме:
+После сборки контейнера `RootContext.Runtime` открывает прямой доступ для регистрации значений, найденных в рантайме:
 
 ```csharp
 // Внутри InstallGameInstanceRoutine, после загрузки Addressables:
@@ -213,24 +212,24 @@ RootContext.Runtime.RegisterValue(loadedConfig, new[] { typeof(ILevelConfig) });
 
 ## Scene-scoped контейнеры
 
-`ZenjexSceneContext` ведёт словарь `Container`-инстансов, ключом которого является `Scene.handle`. `SceneInstaller` — `MonoBehaviour` в каждой геймплейной сцене — строит sub-контейнер, наследующий от корневого, и регистрирует его:
+`ZenjexSceneContext` ведёт `Dictionary<int, Container>` с ключом по `Scene.handle`. `SceneInstaller` - `MonoBehaviour` в каждой геймплейной сцене - строит sub-контейнер, наследующий от корневого, и регистрирует его:
 
 ```csharp
-// Из любого глобального сервиса или состояния машины состояний:
+// Из любого глобального сервиса или состояния машины:
 var sceneContainer = ZenjexSceneContext.GetActive();
 var watcher = sceneContainer.Resolve<LevelProgressWatcher>();
 
-// Или напрямую:
+// Или сразу:
 ZenjexSceneContext.Resolve<LevelProgressWatcher>();
 ```
 
-При выгрузке сцены `SceneInstaller.OnDestroy()` вызывает `ZenjexSceneContext.Unregister(scene)`, диспозя sub-контейнер и освобождая все scoped-инстансы.
+При выгрузке сцены `SceneInstaller.OnDestroy()` вызывает `ZenjexSceneContext.Unregister(scene)`, диспозит sub-контейнер и освобождает все scoped-инстансы.
 
 ---
 
 ## IInitializable
 
-Сервисы, которым нужно выполнить код после инъекции, но до `LaunchGame()`, реализуют `IInitializable`:
+Сервисам, которым нужно выполнить код после инъекции, но до `LaunchGame()`, достаточно реализовать `IInitializable`:
 
 ```csharp
 public class GameStateMachine : IInitializable
@@ -244,7 +243,7 @@ public class GameStateMachine : IInitializable
 }
 ```
 
-Чтобы сервис был обнаружен, он **должен предоставлять `IInitializable` как контракт**:
+Чтобы `ProjectRootInstaller` нашёл сервис, он **должен предоставлять `IInitializable` как контракт**:
 
 ```csharp
 builder.Bind<GameStateMachine>()
@@ -252,31 +251,29 @@ builder.Bind<GameStateMachine>()
        .AsEagerSingleton();
 ```
 
-`ProjectRootInstaller` вызывает `container.All<IInitializable>()` и итерирует, вызывая `Initialize()` на каждом. Порядок выполнения внутри группы определяется порядком регистрации.
+`ProjectRootInstaller` вызывает `container.All<IInitializable>()` и итерирует, вызывая `Initialize()` на каждом. Порядок внутри группы - порядок регистрации.
 
 ---
 
 ## Рантаймовое инстанцирование
 
-Для `GameObject`-ов, создаваемых после запуска через `Instantiate()`, вызывайте `ZenjexRunner.InjectGameObject(go)` сразу после инстанцирования:
+Для `GameObject`-ов, создаваемых после запуска через `Instantiate()`, вызовите `ZenjexRunner.InjectGameObject(go)` сразу после:
 
 ```csharp
 var enemy = Object.Instantiate(enemyPrefab);
 ZenjexRunner.InjectGameObject(enemy);
 ```
 
-Это обходит все `MonoBehaviour`-компоненты в иерархии (включая неактивные) и инжектирует те, что имеют `[Zenjex]`-поля. Компоненты, уже имеющие запись в сете `_injected`, пропускаются. `GameFactory` - центральная фабрика объектов - вызывает это внутренне после каждого `InstantiateAsync`, поэтому отдельным системам делать это вручную не нужно.
+Обходит все `MonoBehaviour`-компоненты в иерархии, включая неактивные, и инжектирует те, у которых есть `[Zenjex]`-поля. Компоненты, уже записанные в сет `_injected`, пропускаются. `GameFactory` вызывает это внутренне после каждого `InstantiateAsync`, так что отдельным системам делать это вручную не нужно.
 
 ---
 
 ## Редакторный дебаггер
 
-Откройте через **Window → Analysis → Reflex Debugger**.
+Открывается через **Window -> Analysis -> Reflex Debugger**.
 
-Окно имеет две вкладки:
+**Вкладка Reflex** - дерево всех биндингов в корневом контейнере с фильтром по имени типа. Удобно проверить, что сервис зарегистрирован под нужным интерфейсом.
 
-**Вкладка Reflex** - показывает дерево всех биндингов в корневом контейнере, фильтруемое по имени типа. Полезно для проверки, что сервис зарегистрирован под нужным интерфейсом.
+**Вкладка Zenjex** - таблица каждого инжектированного объекта: имя типа, имя `GameObject`, сцена, проход инъекции, флаг поздней инъекции. Поле поиска фильтрует список типов слева и записи справа одновременно. Строки `ZNX-LATE` подсвечиваются - сразу видно, какие компоненты нужно перевести на `ZenjexBehaviour`.
 
-**Вкладка Zenjex** - показывает таблицу каждого инжектированного объекта с колонками: имя типа, имя `GameObject`, сцена, проход инъекции и флаг поздней инъекции. Поле поиска фильтрует список типов слева и записи инъекций справа. Записи `ZNX-LATE` подсвечиваются, упрощая поиск компонентов для конвертации в `ZenjexBehaviour`.
-
-<!-- 📸 Скриншот: окно Reflex Debugger открытое на вкладке Zenjex с записями инъекций -->
+<!-- 📸 Скриншот: окно Reflex Debugger на вкладке Zenjex с записями инъекций -->
