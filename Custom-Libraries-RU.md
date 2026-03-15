@@ -17,15 +17,15 @@
 
 ## FastMath
 
-`FastMath` — самодостаточная математическая утилитная библиотека в `Code.Common.FastMath`. Предоставляет два бэкенда в зависимости от контекста: managed C#-реализацию для общего использования и Burst-компилируемую для горячих путей.
+`FastMath` - самодостаточная математическая библиотека в `Code.Common.FastMath`. Два бэкенда для разных контекстов: managed C# для общего использования, Burst-компилируемый для горячих путей.
 
-### FMath — managed-бэкенд
+### FMath - managed-бэкенд
 
-`FMath` — `static partial class`, реализующий классические fast-math алгоритмы:
+`FMath` - `static partial class` с классическими fast-math алгоритмами.
 
 #### Fast Inverse Square Root
 
-Алгоритм быстрого обратного квадратного корня из Quake III Arena, включённый целиком с оригинальной магической константой:
+Алгоритм быстрого обратного квадратного корня из Quake III Arena, с оригинальной магической константой:
 
 ```csharp
 public static float FastInvSqrt(float x, bool prescise = false)
@@ -38,13 +38,13 @@ public static float FastInvSqrt(float x, bool prescise = false)
     x = x * (1.5f - xhalf * x * x);    // одна итерация Ньютона-Рафсона
 
     if (prescise)
-        x = x * (1.5f - xhalf * x * x); // опциональная вторая итерация
+        x = x * (1.5f - xhalf * x * x);
 
     return x;
 }
 ```
 
-Битовая интерпретация использует unsafe pointer casts во избежание аллокации `BitConverter`:
+Битовая интерпретация через unsafe pointer casts - без аллокаций `BitConverter`:
 
 ```csharp
 private static unsafe int FloatToInt32Bits(float value) => *(int*)&value;
@@ -55,18 +55,18 @@ private static unsafe float Int32BitsToFloat(int value)  => *(float*)&value;
 
 | Метод | Описание |
 |---|---|
-| `FastSqrt(float x)` | `x * FastInvSqrt(x)` — быстрее `Mathf.Sqrt` для приближённых вычислений |
+| `FastSqrt(float x)` | `x * FastInvSqrt(x)` - быстрее `Mathf.Sqrt` для приближённых вычислений |
 | `FastNormalize(ref float x, ref float y, ref float z)` | Нормализация вектора in-place через `FastInvSqrt` |
 | `FastLength(float x, float y, float z)` | Длина вектора через `FastInvSqrt` |
-| `FastDistance(...)` | Расстояние между двумя точками через `FastLength` |
-| `DistanceSquared(...)` | Квадрат расстояния — без квадратного корня; для сравнений `if (dist < r)` |
-| `Clamp(float, float, float)` | Ветвебезветвенный зажим float |
+| `FastDistance(...)` | Расстояние между точками через `FastLength` |
+| `DistanceSquared(...)` | Квадрат расстояния - без квадратного корня; для проверок `if (dist < r)` |
+| `Clamp(float, float, float)` | Безветвенный зажим float |
 
-**`DistanceSquared` — рекомендуемый выбор для проверок близости** — квадратный корень не нужен при сравнении с порогом в квадрате, и это самая быстрая проверка расстояния.
+**`DistanceSquared` - правильный выбор для проверок близости**: сравнение с порогом в квадрате пропускает вычисление квадратного корня - самая быстрая проверка расстояния из возможных.
 
-### BurstMath — Burst-бэкенд
+### BurstMath - Burst-бэкенд
 
-`BurstMath` — `[BurstCompile]`-класс, оборачивающий интринсики `Unity.Mathematics`. Все методы используют `[MethodImpl(MethodImplOptions.AggressiveInlining)]`:
+`BurstMath` - `[BurstCompile]`-класс, оборачивающий интринсики `Unity.Mathematics`. Все методы с `[MethodImpl(MethodImplOptions.AggressiveInlining)]`:
 
 ```csharp
 [BurstCompile]
@@ -81,11 +81,11 @@ public static class BurstMath
 }
 ```
 
-`BurstMath` используется в системах, работающих внутри Burst-джобов (NavMesh-запросы, проверки физического перекрытия). `FMath` используется в обычной C#-игровой логике, где Burst недоступен.
+`BurstMath` - в системах внутри Burst-джобов. `FMath` - в обычной C#-логике там, где Burst недоступен.
 
 ### FastMathExtensions
 
-Методы расширения на `Vector3` и `float3`, оборачивающие вызовы `FMath` для эргоничного использования:
+Методы расширения на `Vector3` и `float3`, оборачивающие вызовы `FMath`:
 
 ```csharp
 public static float FastMagnitude(this Vector3 v)    => FMath.FastLength(v.x, v.y, v.z);
@@ -99,58 +99,51 @@ public static float SqrDistanceTo(this Vector3 a, Vector3 b) => FMath.DistanceSq
 
 ## Сериализуемые векторные типы
 
-`Vector3`, `Quaternion` и `Transform` от Unity не JSON-сериализуемы по умолчанию. Проект определяет кастомные сериализуемые аналоги, используемые повсеместно в системе сохранений и статических данных.
+`Vector3`, `Quaternion` и `Transform` от Unity не сериализуются в JSON по умолчанию. Проект определяет кастомные аналоги для системы сохранений и статических данных.
 
 ### Vector3Data
 
 ```csharp
 [Serializable]
-public class Vector3Data
-{
-    public float X, Y, Z;
-}
+public class Vector3Data { public float X, Y, Z; }
 ```
 
-Поставляется с `PropertyDrawer`, рендерящим его идентично нативному полю Unity `Vector3` — `x`, `y`, `z` на одной строке. Методы расширения: `ToVector3()`, `ToVector3Data()`, `ToFloat3()`.
+Поставляется с `PropertyDrawer`, совпадающим с нативным полем Unity `Vector3` - `x`, `y`, `z` на одной строке. Расширения: `ToVector3()`, `ToVector3Data()`, `ToFloat3()`.
 
 ### QuatData
 
 ```csharp
 [Serializable]
-public class QuatData
-{
-    public float X, Y, Z, W;
-}
+public class QuatData { public float X, Y, Z, W; }
 ```
 
-`QuatComplex` предоставляет операции с комплексными числами для эффективного slerp без инстанцирования `Quaternion`. Методы расширения: `ToQuaternion()`, `ToQuatData()`.
+`QuatComplex` обрабатывает операции с комплексными числами для эффективного slerp без инстанцирования `Quaternion`. Расширения: `ToQuaternion()`, `ToQuatData()`.
 
 ### TransformData
 
-Объединяет `Vector3Data Position`, `QuatData Rotation` и `Vector3Data Scale`. Используется для `PlayerWorldData` и любого персистированного трансформа `GameObject`. `PropertyDrawer` сворачивается в одну строку инспектора или разворачивается для показа всех трёх подполей.
+Объединяет `Vector3Data Position`, `QuatData Rotation` и `Vector3Data Scale`. Используется в `PlayerWorldData` и любом персистированном трансформе. `PropertyDrawer` сворачивается в одну строку или разворачивается в три подполя.
 
 ### Coordinates
 
-Как `TransformData`, но без масштаба — используется для позиций точек спауна в `LevelStaticData` и позиций лута в `SoulsCollected`. Имеет `PropertyDrawer` с кнопкой "Copy from Scene Object", читающей трансформ выбранного объекта в SceneView и заполняющей поля.
+Как `TransformData`, но без масштаба - для позиций точек спауна в `LevelStaticData` и позиций лута в `SoulsCollected`. `PropertyDrawer` имеет кнопку "Copy from Scene Object", читающую трансформ выбранного объекта в SceneView и заполняющую поля.
 
 ### Расширения конвертации
 
-`UnityConversionExtensions` предоставляет полную поверхность конвертации:
+`UnityConversionExtensions` покрывает полную поверхность конвертации:
 
 ```csharp
-TransformData   ToTransformData(this Transform t)
-Coordinates     ToCoordinates(this Transform t)
-TransformData   ToTransformData(this TransformData d)  // копирование
-void            ApplyTo(this TransformData d, Transform t)
+TransformData ToTransformData(this Transform t)
+Coordinates   ToCoordinates(this Transform t)
+void          ApplyTo(this TransformData d, Transform t)
 ```
 
 ---
 
 ## Сериализуемые коллекции
 
-Подробно рассмотрены в [Система сохранений — Сериализуемые коллекции](Save-System-RU#сериализуемые-коллекции).
+`DictionaryData<TKey, TValue>` и `HashSetData<T>` подробно разобраны в [Система сохранений - Сериализуемые коллекции](Save-System-RU#сериализуемые-коллекции).
 
-Кратко: `DictionaryData<TKey, TValue>` и `HashSetData<T>` расширяют свои BCL-аналоги и реализуют `ISerializationCallbackReceiver` для поддержания сериализуемых backing-листов. Оба поставляются с реализациями `PropertyDrawer`. `DictionaryData` дополнительно предоставляет `ForceSerialization()` для редакторного кода.
+Кратко: оба расширяют BCL-аналоги, реализуют `ISerializationCallbackReceiver` для синхронизации backing-листов, поставляются с `PropertyDrawer`. `DictionaryData` дополнительно предоставляет `ForceSerialization()` для редакторного кода.
 
 ---
 
@@ -158,7 +151,7 @@ void            ApplyTo(this TransformData d, Transform t)
 
 Находится в `Code.Common.Extensions.UniTaskExtensions`.
 
-Оператор `await` в C# не может напрямую применяться к `null`-выражению. Это расширение добавляет overload-ы `GetAwaiter()` для нуллабельных UniTask-типов:
+Оператор `await` нельзя применить к `null`-выражению напрямую. Расширение добавляет `GetAwaiter()` для нуллабельных UniTask-типов:
 
 ```csharp
 public static UniTask.Awaiter GetAwaiter(this UniTask? task)
@@ -168,18 +161,14 @@ public static UniTask<T>.Awaiter GetAwaiter<T>(this UniTask<T>? task)
     => (task ?? UniTask.FromResult(default(T))).GetAwaiter();
 ```
 
-Это позволяет использовать null-conditional оператор с async-методами:
+Null-conditional await работает чисто:
 
 ```csharp
-// Без расширения — не компилируется:
-await _service?.LoadAsync();
-
-// С расширением — компилируется и выполняется безопасно:
-await _service?.LoadAsync();           // UniTask?  → завершается мгновенно если null
-var result = await _repo?.GetAsync();  // UniTask<T>? → возвращает default(T) если null
+await _service?.LoadAsync();           // UniTask? - завершается мгновенно если null
+var result = await _repo?.GetAsync();  // UniTask<T>? - возвращает default(T) если null
 ```
 
-Используется повсюду в слое фабрики и сервисов там, где опциональные сервисы могут отсутствовать в некоторых конфигурациях.
+Используется везде в слое фабрики и сервисов, где опциональные сервисы могут отсутствовать в некоторых конфигурациях.
 
 ---
 
@@ -202,22 +191,20 @@ public static T With<T>(this T self, Action<T> apply, bool when)
 }
 ```
 
-Позволяет fluent builder-стиль инициализации без создания отдельного builder-класса:
+Fluent-инициализация без отдельного builder-класса:
 
 ```csharp
-// Цепочка нескольких вызовов настройки на созданном объекте:
 var config = new EnemyConfig()
     .With(c => c.MaxHealth = 100f)
     .With(c => c.AttackDamage = 15f)
     .With(c => c.IsElite = true, when: isElite);
 
-// Полезно для настройки MonoBehaviour в методах фабрики:
 var go = new GameObject("Enemy")
     .With(g => g.layer = enemyLayer)
     .With(g => g.tag = "Enemy");
 ```
 
-Условный overload (`when: bool`) избегает `if`-выражений внутри цепочек, сохраняя код фабрики линейным и читаемым.
+Условный overload (`when: bool`) убирает `if`-выражения из цепочек, код фабрики остаётся линейным.
 
 ---
 
@@ -233,7 +220,7 @@ public static void Empty<T>(this T[] array) where T : class
 }
 ```
 
-Null-safe обёртка `Array.Clear` для массивов ссылочных типов. Устанавливает все элементы в `null` без аллокации нового массива. Используется когда пулированный массив нужно очистить перед возвратом в пул.
+Null-safe обёртка `Array.Clear` для массивов ссылочных типов. Устанавливает все элементы в `null` без выделения нового массива. Используется когда пулированный массив нужно очистить перед возвратом в пул.
 
 ---
 
@@ -241,7 +228,7 @@ Null-safe обёртка `Array.Clear` для массивов ссылочны�
 
 Находится в `Code.Common.Logging.GameLogger`.
 
-`GameLogger` (реализующий `IGameLog`) добавляет автоматическую информацию о вызывающем коде к каждому сообщению через рефлексию `StackFrame`:
+`GameLogger` (реализующий `IGameLog`) добавляет `[ClassName.MethodName]` к каждому сообщению через рефлексию `StackFrame`:
 
 ```csharp
 public void Log(string message)
@@ -250,22 +237,21 @@ public void Log(string message)
     StackFrame frame = new(1);
     MethodBase callingMethod = frame.GetMethod();
     Type callerType = callingMethod?.DeclaringType;
-
     ULog.Log($"Log [{callerType.Name}.{callingMethod.Name}] {message}");
 #endif
 }
 ```
 
-**Всё тело метода находится внутри compile-time условия** — в `Shipping`-сборках (где не определены ни `DEVELOPMENT_BUILD`, ни `UNITY_EDITOR`) метод компилируется в ничто. Нулевые накладные расходы в продакшне.
+Всё тело метода внутри compile-time условия. В `Shipping`-сборках (оба символа не определены) метод компилируется в ничто - нулевые накладные расходы в продакшне.
 
-Overload `LogValue<TProperty, TValue>` предназначен для логирования изменений свойств:
+`LogValue<TProperty, TValue>` - для логирования изменений свойств:
 
 ```csharp
 _logger.LogValue(_speed, newSpeed);
 // Вывод: "Log [PlayerMove.SetSpeed] Set _speed to 12.5"
 ```
 
-`IGameLog` инжектируется через DI, поэтому тесты могут подставлять мок, захватывающий вызовы логирования для assertion без записи в консоль Unity.
+`IGameLog` инжектируется через DI - тесты подставляют мок, захватывающий вызовы для assertion без записи в консоль Unity.
 
 ---
 
@@ -273,9 +259,9 @@ _logger.LogValue(_speed, newSpeed);
 
 Находится в `Code.Common.DebugUtils.DrawDebugRuntime`.
 
-Утилита для рисования отладочных фигур в рантайме (не только в редакторе). Предоставляет `DrawSphere`, `DrawWireCube`, `DrawLine`, `DrawRay` — все реализованы через `GL` immediate mode, поэтому рендерятся как в Editor Play Mode, так и в development-сборках.
+Рисует отладочные фигуры в рантайме, не только в редакторе. `DrawSphere`, `DrawWireCube`, `DrawLine`, `DrawRay` - через `GL` immediate mode, рендерятся в Editor Play Mode и development-сборках.
 
-Все методы обёрнуты в `#if DEVELOPMENT_BUILD || UNITY_EDITOR` и компилируются в ничто в Shipping-сборках — паттерн аналогичен GameLogger.
+Все методы внутри `#if DEVELOPMENT_BUILD || UNITY_EDITOR`, в Shipping компилируются в ничто - паттерн идентичен `GameLogger`.
 
 ---
 
@@ -283,13 +269,13 @@ _logger.LogValue(_speed, newSpeed);
 
 Находится в `Code.Common.Attributes.FilteredEnumAttribute`.
 
-Кастомный `PropertyAttribute`, удаляющий конкретные значения из enum-дропдауна в инспекторе:
+`PropertyAttribute`, убирающий конкретные значения из enum-дропдауна в инспекторе:
 
 ```csharp
 [FilteredEnum(DebugConfiguration.None)]
 public DebugConfiguration DebugConfiguration = DebugConfiguration.Development;
 ```
 
-Сопутствующий `FilteredEnumDrawer` (`PropertyDrawer`) строит отфильтрованный массив `GUIContent[]`, исключающий указанное значение из popup. Это предотвращает случайное оставление конфига в состоянии сентинела `None`, обычно означающем "не сконфигурировано".
+Сопутствующий `FilteredEnumDrawer` (`PropertyDrawer`) строит отфильтрованный `GUIContent[]`, исключающий указанное значение из popup. Конфиг не останется в состоянии сентинела `None`, обычно означающем "не настроено".
 
-Используется на `GameBuildData.DebugConfiguration` и `GameBuildData.TargetPlatform`.
+Применяется к `GameBuildData.DebugConfiguration` и `GameBuildData.TargetPlatform`.
