@@ -1,31 +1,31 @@
 [🇬🇧 English](Architecture-EN) &nbsp;|&nbsp; [🇷🇺 Русский](Architecture-RU)
 
-# Architecture
+# Архитектура
 
-## Table of Contents
-- [Overview](#overview)
+## Содержание
+- [Обзор](#обзор)
 - [Game State Machine](#game-state-machine)
 - [Dependency Injection - Zenjex](#dependency-injection--zenjex)
-- [Addressables & Asset Management](#addressables--asset-management)
-- [InstallerFactory & Bootstrap Sequence](#installerfactory--bootstrap-sequence)
+- [Addressables и управление ассетами](#addressables-и-управление-ассетами)
+- [InstallerFactory и последовательность запуска](#installerfactory-и-последовательность-запуска)
 
 ---
 
-## Overview
+## Обзор
 
-Three systems form the architectural backbone of the project: a **Game State Machine** that drives the application lifecycle, a **custom DI framework (Zenjex)** that wires all services together, and **Unity Addressables** wrapped with a caching layer for on-demand asset loading. Together they define the startup sequence, runtime object ownership, and the contracts between systems.
+Архитектурный хребет проекта держат три системы: **Game State Machine**, управляющая жизненным циклом приложения; **кастомный DI-фреймворк Zenjex**, связывающий сервисы; и **Unity Addressables** с кеширующим слоем для загрузки ассетов по требованию. Вместе они задают последовательность запуска, владение рантаймовыми объектами и контракты между системами.
 
 ---
 
 ## Game State Machine
 
-### Purpose
+### Назначение
 
-`GameStateMachine` is the single point of control for all major application transitions. It holds one active state at a time, and all scene loads, game restarts, and menu transitions go through it.
+`GameStateMachine` - единственная точка управления всеми крупными переходами в приложении. В каждый момент активно ровно одно состояние, и все загрузки сцен, рестарты и переходы в меню проходят только через неё.
 
-### State types
+### Типы состояний
 
-Two interfaces cover all states:
+Два интерфейса покрывают все состояния:
 
 ```csharp
 public interface IGameState : IGameExitableState
@@ -39,30 +39,30 @@ public interface IGamePayloadedState<TPayload> : IGameExitableState
 }
 ```
 
-`IGameExitableState` adds `Exit()` and `StateType Type { get; }`, so the machine can always exit the current state before entering the next one, regardless of which concrete class is active.
+`IGameExitableState` добавляет `Exit()` и `StateType Type { get; }`, поэтому машина всегда выходит из текущего состояния до входа в следующее, вне зависимости от конкретного класса.
 
-### Transition flow
+### Граф переходов
 
 ```
 BootstrapperState
-    │  loads Addressables, builds DI container, initialises services
+    │  загружает Addressables, строит DI-контейнер, инициализирует сервисы
     ▼
 LoadProgressState
-    │  reads PlayerPrefs / cloud save, validates GameProgress
+    │  читает PlayerPrefs / облачный сейв, валидирует GameProgress
     ▼
 MainMenuState
-    │  creates main menu UI, waits for player input
+    │  создаёт UI главного меню, ждёт ввода игрока
     ▼
-LoadLevelState  <- receives string payload (level key)
-    │  saves current progress, loads scene, spawns player
+LoadLevelState  <- получает string payload (ключ уровня)
+    │  сохраняет прогресс, загружает сцену, спаунит игрока
     ▼
 GameLoopState
-    │  starts LiveProgressSync, activates gameplay
+    │  запускает LiveProgressSync, активирует геймплей
 ```
 
-### Machine implementation
+### Реализация машины
 
-The machine holds no game logic. It calls `Exit()` on the outgoing state, resolves the new one through `StateFactory`, and calls `Enter()` or `Enter(payload)`:
+Машина не содержит геймплейной логики. Она вызывает `Exit()` на уходящем состоянии, резолвит новое через `StateFactory` и вызывает `Enter()` или `Enter(payload)`:
 
 ```csharp
 public void EnterState<TState>() where TState : class, IGameState
@@ -87,35 +87,35 @@ private TState ChangeState<TState>() where TState : class, IGameExitableState
 }
 ```
 
-`StateFactory` resolves states from the DI container, so every state gets its dependencies through constructor injection - no service locator calls inside state logic.
+`StateFactory` резолвит состояния из DI-контейнера, поэтому каждое состояние получает зависимости через конструкторную инъекцию - никаких service locator-вызовов внутри логики состояний.
 
-### Current state query
+### Запрос текущего состояния
 
-`GetCurrentState()` returns a `StateType` enum value, letting any system check the current application phase without holding a reference to the machine's internals.
+`GetCurrentState()` возвращает значение enum `StateType`, позволяя любой системе проверить текущую фазу приложения без прямой ссылки на внутренности машины.
 
-<!-- 📸 Screenshot: State machine transition diagram or GameInstance inspector showing active state -->
+<!-- 📸 Скриншот: диаграмма переходов или инспектор GameInstance с активным состоянием -->
 
 ---
 
 ## Dependency Injection - Zenjex
 
-Zenjex is covered in its own article: **[Zenjex - DI Framework](Zenjex-EN)**.
+Zenjex подробно разобран в отдельной статье: **[Zenjex - DI Framework](Zenjex-RU)**.
 
-Brief context: all services registered in `ProjectRootInstaller.InstallBindings()` are available globally through `RootContext`. `ZenjexBehaviour` components get their dependencies automatically before `OnAwake()` runs. The two-phase bootstrap (`OnContainerReady` then `OnGameLaunched`) guarantees that async-loaded objects are injected before first use.
+Кратко для контекста: все сервисы, зарегистрированные в `ProjectRootInstaller.InstallBindings()`, доступны глобально через `RootContext`. Компоненты `ZenjexBehaviour` получают зависимости автоматически до вызова `OnAwake()`. Двухфазный бутстрап (`OnContainerReady` затем `OnGameLaunched`) гарантирует инъекцию в асинхронно загруженные объекты до первого обращения к ним.
 
 ---
 
-## Addressables & Asset Management
+## Addressables и управление ассетами
 
 ### AssetLoader
 
-`AssetLoader` is the single gateway for all runtime asset operations. It wraps Unity Addressables with two layers of internal state:
+`AssetLoader` - единственный шлюз для всех рантаймовых операций с ассетами. Оборачивает Unity Addressables двумя слоями внутреннего состояния:
 
-- **`_completedHandles`** - caches `AsyncOperationHandle` by GUID or address after the first successful load. Repeat calls to `LoadAsync<T>` with the same key skip the Addressables pipeline entirely and return the cached result.
-- **`_calledHandles`** - tracks every handle ever requested, used in `Cleanup()` to release all in-flight and completed handles in one pass.
-- **`_instantiatedObjects`** - tracks handles from `InstantiateAsync`. `Cleanup()` calls `Addressables.ReleaseInstance()` on each one, destroying the GameObject and releasing the underlying bundle reference at the same time.
+- **`_completedHandles`** - кеширует `AsyncOperationHandle` по GUID или адресу после первой успешной загрузки. Повторные вызовы `LoadAsync<T>` с тем же ключом минуют Addressables и возвращают кешированный результат.
+- **`_calledHandles`** - хранит все когда-либо запрошенные хэндлы; используется в `Cleanup()` для единовременного освобождения всех хэндлов.
+- **`_instantiatedObjects`** - хранит хэндлы из `InstantiateAsync`. `Cleanup()` вызывает `Addressables.ReleaseInstance()` на каждом - уничтожает GameObject и одновременно освобождает ссылку на бандл.
 
-### API surface
+### API
 
 ```csharp
 UniTask<T>          LoadAsync<T>(AssetReference assetReference)
@@ -124,54 +124,54 @@ UniTask<GameObject> InstantiateAsync(string address)
 UniTask<GameObject> InstantiateAsync(string address, Transform parent)
 UniTask<GameObject> InstantiateAsync(AssetReference assetReference)
 UniTask<GameObject> InstantiateAsync(AssetReference assetReference, Transform parent)
-T                   Load<T>(string path)   // synchronous Resources fallback
+T                   Load<T>(string path)   // синхронный fallback через Resources
 void                Cleanup()
 ```
 
-### Pre-loading
+### Предзагрузка
 
-`AssetsPreloader` runs at startup inside `LoadProgressState` and pre-warms a fixed list of Addressable addresses before gameplay begins. This avoids first-use hitches on high-frequency assets like enemy prefabs and VFX.
+`AssetsPreloader` запускается при старте внутри `LoadProgressState` и прогревает фиксированный список Addressable-адресов до начала геймплея. Это убирает задержки при первом обращении к часто используемым ассетам - префабам врагов, VFX и другим.
 
-### Address constants
+### Константы адресов
 
-All Addressable keys are string constants in per-domain `AssetAddresses` static classes. No string literals are scattered across the codebase, and address typos become refactoring errors rather than runtime failures.
+Все Addressable-ключи - строковые константы в статических классах `AssetAddresses`, по одному на каждый фиче-домен. Никаких строковых литералов по всей кодовой базе, и опечатка в адресе становится ошибкой рефакторинга, а не рантаймовым падением.
 
-<!-- 📸 Screenshot: Addressables Groups window showing asset organisation -->
+<!-- 📸 Скриншот: окно Addressables Groups с организацией ассетов -->
 
 ---
 
-## InstallerFactory & Bootstrap Sequence
+## InstallerFactory и последовательность запуска
 
-`InstallerFactory` handles the earliest moments of application startup - before the DI container exists and before any `ZenjexBehaviour` is active.
+`InstallerFactory` обрабатывает самые первые моменты запуска приложения - до существования DI-контейнера и до активации любого `ZenjexBehaviour`.
 
-### Two-routine design
+### Дизайн с двумя рутинами
 
-The factory exposes two coroutine methods that must run in order:
+Фабрика предоставляет два корутин-метода, которые нужно вызвать по порядку:
 
 **1. `CreateLoadingScreenRoutine(onComplete)`**
 
-Loads and instantiates the loading curtain prefab via Addressables. The curtain `GameObject` is marked `DontDestroyOnLoad`. The `ILoadScreen` component comes back through `onComplete`, so the caller can register it in the DI container before `GameInstance` is created.
+Загружает и инстанциирует префаб загрузочного экрана через Addressables. GameObject помечается `DontDestroyOnLoad`. Компонент `ILoadScreen` возвращается через `onComplete`, чтобы вызывающий код мог зарегистрировать его в DI-контейнере до создания `GameInstance`.
 
 **2. `CreateGameInstanceRoutine(onBeforeActivate, onComplete)`**
 
-Loads the `GameInstance` prefab. Before `Instantiate` is called, `prefab.SetActive(false)` is set - this stops Unity from calling `Awake()` on `ZenjexBehaviour` components before DI bindings are registered. `onBeforeActivate` fires with the still-inactive instance, giving the caller a window to register the remaining runtime bindings. Only then does `go.SetActive(true)` run, triggering all `Awake()` calls against a fully populated container.
+Загружает префаб `GameInstance`. До вызова `Instantiate` выставляется `prefab.SetActive(false)` - это останавливает Unity от вызова `Awake()` на компонентах `ZenjexBehaviour` до регистрации DI-биндингов. `onBeforeActivate` срабатывает с ещё неактивным инстансом, давая окно для регистрации оставшихся биндингов. Только после этого вызывается `go.SetActive(true)` - и все `Awake()` срабатывают с полностью заполненным контейнером.
 
 ```
 CreateLoadingScreenRoutine()
     │  Addressables.LoadAsync -> Instantiate -> DontDestroyOnLoad
-    │  onComplete(ILoadScreen) -> register in container
+    │  onComplete(ILoadScreen) -> зарегистрировать в контейнере
     ▼
 CreateGameInstanceRoutine()
     │  Addressables.LoadAsync -> prefab.SetActive(false) -> Instantiate
-    │  onBeforeActivate(instance) -> register runtime bindings
-    │  go.SetActive(true) -> ZenjexBehaviour.Awake() fires
+    │  onBeforeActivate(instance) -> зарегистрировать рантаймовые биндинги
+    │  go.SetActive(true) -> ZenjexBehaviour.Awake() срабатывает
     ▼
 GameInstance.Awake()
-    │  IGameStateMachine resolved -> EnterState<BootstrapperState>()
+    │  IGameStateMachine резолвится -> EnterState<BootstrapperState>()
 ```
 
-### Why deactivate the prefab
+### Зачем деактивировать префаб
 
-If `GameInstance` were instantiated while active, Unity would call `Awake()` on every component immediately. Components that read `[Zenjex]` fields in `Awake()` would get `null` because the relevant bindings haven't been registered yet. Temporary deactivation breaks the Awake chain and gives bootstrap code a safe window to finish wiring before anything ticks.
+Если бы `GameInstance` инстанциировался активным, Unity немедленно вызвал бы `Awake()` на каждом компоненте. Компоненты, читающие `[Zenjex]`-поля в `Awake()`, получили бы `null` - нужные биндинги ещё не зарегистрированы. Временная деактивация прерывает цепочку Awake и даёт коду бутстрапа безопасное окно для завершения связывания до первого тика.
 
-<!-- 📸 Screenshot: ProjectRootInstaller component in the scene hierarchy, or the GameInstance prefab in the Project window -->
+<!-- 📸 Скриншот: компонент ProjectRootInstaller в иерархии сцены или префаб GameInstance в Project-окне -->
