@@ -5,7 +5,7 @@
 ## Содержание
 - [Модель данных](#модель-данных)
 - [InventoryService](#inventoryservice)
-- [InventorySlotView — drag & drop ячейка](#inventoryslotview--drag--drop-ячейка)
+- [InventorySlotView - drag & drop ячейка](#inventoryslotview---drag--drop-ячейка)
 - [Сервисы drag & drop](#сервисы-drag--drop)
 - [HotbarView](#hotbarview)
 - [Система тултипов](#система-тултипов)
@@ -15,7 +15,7 @@
 
 ## Модель данных
 
-Персистентное состояние инвентаря хранится в `InventorySaveData`, который является полем `GameProgress`:
+Персистентное состояние инвентаря хранится в `InventorySaveData`, поле `GameProgress`:
 
 ```csharp
 [Serializable]
@@ -35,13 +35,13 @@ public class InventorySlotData
 }
 ```
 
-Размеры слотов определяются в рантайме из `InventorySystemConfig` (текущие значения: `InventorySize = 44`, `HotbarSize = 3`). `InitializeSlots()` предзаполняет оба списка пустыми инстансами `InventorySlotData`, поэтому списки всегда нужной длины — проверки на null-слоты в рантайме не требуются.
+Размеры слотов берутся из `InventorySystemConfig` в рантайме (текущие: `InventorySize = 44`, `HotbarSize = 3`). `InitializeSlots()` предзаполняет оба списка пустыми `InventorySlotData` - списки всегда нужной длины, нулевые слоты в рантайме не проверяются.
 
 ---
 
 ## InventoryService
 
-`InventoryService` (реализующий `IInventoryService`) — авторитетное рантаймовое состояние инвентаря. Владеет массивами слотов в памяти и предоставляет реактивный API для подписки UI.
+`InventoryService` (реализующий `IInventoryService`) - рантаймовый владелец состояния инвентаря. Хранит массивы слотов в памяти и предоставляет реактивный API для подписки UI.
 
 ### Реактивные события
 
@@ -51,7 +51,7 @@ Observable<int>  OnHotbarSlotChanged      // срабатывает с slotIndex
 Observable<Unit> OnHotbarSelectionChanged // срабатывает при изменении SelectedHotbarIndex
 ```
 
-UI-компоненты подписываются на эти observables вместо поллинга. При вызове `InventoryService.SetSlot()` обновляются данные в памяти и emitится соответствующее событие — соответствующий `InventorySlotView` вызывает `RefreshViewAsync()` в коллбэке подписки.
+UI-компоненты подписываются, а не опрашивают. При вызове `InventoryService.SetSlot()` обновляются данные в памяти и emitится событие - соответствующий `InventorySlotView` вызывает `RefreshViewAsync()` в коллбэке подписки.
 
 ### Основные операции
 
@@ -63,24 +63,24 @@ void SelectHotbarSlot(int index)
 InventorySaveData GetSaveData()  // снапшот для SaveLoadService
 ```
 
-`TryAddItem` сначала ищет существующий слот с тем же `BuffClassName` и стакает поверх него. Если стекируемый слот не найден, заполняет первый пустой слот. Если оба варианта не сработали, возвращает `false`.
+`TryAddItem` сначала ищет слот с тем же `BuffClassName` и стакает поверх. Если не нашёл - занимает первый пустой. Если оба варианта не сработали - возвращает `false`.
 
-`MoveItem` обрабатывает все комбинации: инвентарь→инвентарь, хотбар→хотбар, инвентарь→хотбар и хотбар→инвентарь. Обмен с непустым целевым слотом поддерживается — предметы меняются местами, а не дропаются.
+`MoveItem` обрабатывает все комбинации: инвентарь-инвентарь, хотбар-хотбар, инвентарь-хотбар, хотбар-инвентарь. Обмен с непустым целевым слотом поддерживается - предметы меняются местами, а не дропаются.
 
 ---
 
-## InventorySlotView — drag & drop ячейка
+## InventorySlotView - drag & drop ячейка
 
-`InventorySlotView` — `ZenjexBehaviour`, выступающий одновременно визуальной ячейкой и полным drag-and-drop обработчиком. Реализует полную цепочку drag Unity EventSystem:
+`InventorySlotView` - `ZenjexBehaviour`, выступающий одновременно визуальной ячейкой и drag-and-drop обработчиком. Реализует полную цепочку drag Unity EventSystem:
 
 ```csharp
-IBeginDragHandler  // подбирает предмет, показывает иконку перетаскивания, скрывает локальную
+IBeginDragHandler  // подбирает предмет, показывает иконку drag, скрывает локальную
 IDragHandler       // перемещает иконку к курсору/пальцу
-IEndDragHandler    // очищает состояние drag если дроп не был завершён
+IEndDragHandler    // очищает состояние drag если дроп не завершился
 IDropHandler       // получает дропнутый предмет, вызывает MoveItem
 IPointerEnterHandler // показывает тултип
 IPointerExitHandler  // скрывает тултип
-IPointerClickHandler // обрабатывает клик для использования (активация хотбара)
+IPointerClickHandler // клик для использования (активация хотбара)
 ```
 
 ### Асинхронная загрузка иконки
@@ -97,11 +97,11 @@ public async UniTask RefreshViewAsync()
 }
 ```
 
-Иконки — это `AssetReference`-поля в `BuffStaticData`, загружаемые по требованию через Addressables. Спрайты иконок не загружаются пока слот реально не содержит этот предмет — потребление памяти пропорционально содержимому инвентаря, а не общему количеству предметов.
+Иконки - `AssetReference`-поля в `BuffStaticData`, загружаются через Addressables по требованию. Спрайт загружается только когда слот реально содержит предмет - потребление памяти следует за содержимым инвентаря, а не за общим числом предметов.
 
 ### Цветовая анимация выбора
 
-`SetSelected()` вызывает `SwitchColor(background, selectedColor)`, запускающий LeanTween-твин цвета фоновой `Image` со скоростью `colorSwitchSpeed`. Переход плавный, а не мгновенный — даёт визуальную обратную связь при нажатии клавиш хотбара.
+`SetSelected()` вызывает `SwitchColor(background, selectedColor)`, запускающий LeanTween-твин цвета фоновой `Image` со скоростью `colorSwitchSpeed`. Переход плавный - даёт видимую обратную связь при нажатии клавиш хотбара.
 
 ---
 
@@ -109,21 +109,21 @@ public async UniTask RefreshViewAsync()
 
 ### DragDropService
 
-Поддерживает текущее состояние drag: какой слот является источником, какой предмет перетаскивается, и enum `DragSource` (Inventory или Hotbar). Когда `IDropHandler.OnDrop` срабатывает на целевом слоте, вызывает `InventoryService.MoveItem` с индексом источника, индексом цели и типом источника.
+Хранит текущее состояние drag: какой слот является источником, какой предмет перетаскивается, enum `DragSource` (Inventory или Hotbar). Когда `IDropHandler.OnDrop` срабатывает на целевом слоте, вызывает `InventoryService.MoveItem` с индексом источника, индексом цели и типом источника.
 
 ### DragIconProvider
 
-Управляет плавающим `GameObject`-иконки, следующим за курсором во время drag. При `IBeginDragHandler` иконка drag включается и позиционируется в курсоре. При `IDragHandler` отслеживает указатель каждый кадр. При `IEndDragHandler` или успешном `IDropHandler` снова скрывается.
+Управляет плавающим `GameObject`-иконкой, следующим за курсором. При `IBeginDragHandler` иконка включается и позиционируется в курсоре. При `IDragHandler` следит за указателем каждый кадр. При `IEndDragHandler` или успешном `IDropHandler` скрывается.
 
-Спрайт иконки drag соответствует иконке перетаскиваемого слота. На мобильных следует за тач-позицией; на ПК — за курсором мыши.
+Спрайт иконки drag совпадает с иконкой перетаскиваемого слота. На мобильных следует за тачем, на ПК - за мышью.
 
-<!-- 📸 Скриншот: открытое окно инвентаря с предметом, перетаскиваемым между слотами -->
+<!-- 📸 Скриншот: инвентарь с предметом, перетаскиваемым между слотами -->
 
 ---
 
 ## HotbarView
 
-`HotbarView` отображает полосу хотбара внизу экрана. Создаёт виды слотов хотбара через `IInventoryFactory.CreateHotbarElementAsync()` и подписывается на события `InventoryService`:
+`HotbarView` отображает полосу хотбара внизу экрана. Создаёт виды слотов через `IInventoryFactory.CreateHotbarElementAsync()` и подписывается на события `InventoryService`:
 
 ```csharp
 _inventoryService.OnHotbarSlotChanged
@@ -135,7 +135,7 @@ _inventoryService.OnHotbarSelectionChanged
     .AddTo(_disposables);
 ```
 
-`HandleHotbarInput()` работает в `Update()` и поллит `IInputService.ActiveHotbar` — `KeyValuePair<int, bool>`, где ключ — индекс слота, значение — была ли нажата клавиша этого слота в текущем кадре. При нажатии вызывается `InventoryService.SelectHotbarSlot(index)`, что через `PlayerBuffConsumer` запускает `TryUseBuff`.
+`HandleHotbarInput()` работает в `Update()` и читает `IInputService.ActiveHotbar` - `KeyValuePair<int, bool>`, где ключ - индекс слота, значение - была ли нажата клавиша этого слота в текущем кадре. При нажатии вызывается `InventoryService.SelectHotbarSlot(index)`, что через `PlayerBuffConsumer` запускает `TryUseBuff`.
 
 <!-- 📸 Скриншот: хотбар внизу экрана с иконками баффов -->
 
@@ -143,9 +143,9 @@ _inventoryService.OnHotbarSelectionChanged
 
 ## Система тултипов
 
-`ITooltipProvider` инжектируется в `InventorySlotView`. При `IPointerEnterHandler.OnPointerEnter` слот вызывает `_tooltipProvider.Show(buffData)`, отображающий тултип в мировом или экранном пространстве с именем и описанием баффа. При `IPointerExitHandler.OnPointerExit` вызывается `_tooltipProvider.Hide()`.
+`ITooltipProvider` инжектируется в `InventorySlotView`. При наведении слот вызывает `_tooltipProvider.Show(buffData)` - появляется тултип с именем и описанием баффа. При уходе курсора - `_tooltipProvider.Hide()`.
 
-Тултип читает содержимое из `BuffStaticData` (имя, описание, иконка). Управляется теми же данными, загруженными через Addressables, что и иконка слота — отдельный ассет данных тултипа не нужен.
+Тултип читает содержимое из `BuffStaticData` (имя, описание, иконка) - те же данные, загруженные через Addressables, что и иконка слота. Отдельный ассет данных тултипа не нужен.
 
 <!-- 📸 Скриншот: тултип над слотом инвентаря при наведении -->
 
@@ -153,14 +153,12 @@ _inventoryService.OnHotbarSelectionChanged
 
 ## Сохранение и восстановление
 
-`InventoryService` участвует в пайплайне сохранения через `GetSaveData()` и `LoadFromSaveData()`.
-
 ### Сохранение
 
-`SaveLoadService.SaveProgress()` вызывает `_inventoryService.GetSaveData()` и присваивает результат `_progressService.Progress.Inventory`. Это берёт снапшот текущих in-memory массивов слотов.
+`SaveLoadService.SaveProgress()` вызывает `_inventoryService.GetSaveData()` и присваивает результат `_progressService.Progress.Inventory`. Это снапшот текущих in-memory массивов слотов.
 
 ### Восстановление
 
-`LoadLevelState` вызывает `InventoryService.LoadFromSaveData(progress.Inventory)` после создания игрока. Восстанавливает содержимое слотов и `SelectedHotbarIndex`, затем emitит события изменения чтобы все виды слотов обновили иконки в первом кадре.
+`LoadLevelState` вызывает `InventoryService.LoadFromSaveData(progress.Inventory)` после создания игрока. Восстанавливает содержимое слотов и `SelectedHotbarIndex`, затем emitит события изменения - все слот-виды обновят иконки в первом кадре.
 
-Выбор хотбара применяется до первого рендера, гарантируя немедленную подсветку правильного слота при загрузке.
+Выбор хотбара применяется до первого рендера, нужный слот сразу подсвечен при загрузке.
