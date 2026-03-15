@@ -9,7 +9,7 @@
 - [TrackLoader и кеширование](#trackloader-и-кеширование)
 - [Fader](#fader)
 - [Звуковые эффекты](#звуковые-эффекты)
-- [SoundService — привязка громкости](#soundservice--привязка-громкости)
+- [SoundService - привязка громкости](#soundservice---привязка-громкости)
 - [MenuButtonSound](#menubuttonsound)
 
 ---
@@ -18,52 +18,52 @@
 
 Аудиосистема состоит из двух независимых подсистем:
 
-- **Музыка** — полностью асинхронный многотрековый плеер с кросфейдом, shuffle и поддержкой плейлистов per-уровень.
-- **SFX** — компонентный список звуков, маппированный на рандомизированные группы аудиоклипов.
+- **Музыка** - полностью асинхронный многотрековый плеер с кросфейдом, shuffle и поддержкой плейлистов per-уровень.
+- **SFX** - компонентный список звуков, маппированный на рандомизированные группы аудиоклипов.
 
-Обе подсистемы читают громкость из реактивных свойств `ISoundService`, поэтому единственный слайдер настроек обновляет всё активное аудио в реальном времени.
+Обе читают громкость из реактивных свойств `ISoundService` - единственный слайдер настроек обновляет всё активное аудио в реальном времени.
 
 ---
 
 ## MusicPlayer
 
-`MusicPlayer` — `ZenjexBehaviour`, управляющий фоновой музыкой. Работает на двух слотах `AudioSource` — `activeSource` и `stagingSource` — меняющихся ролями после каждого кросфейда.
+`MusicPlayer` - `ZenjexBehaviour`, управляющий фоновой музыкой. Работает с двумя слотами `AudioSource` - `activeSource` и `stagingSource` - меняющимися ролями после каждого кросфейда.
 
 ### Три пути выполнения
 
-Плеер автоматически выбирает один из трёх путей в зависимости от загруженного плейлиста:
+Плеер выбирает один из трёх путей по состоянию загруженного плейлиста:
 
-| Состояние плейлиста | Путь | Что происходит |
+| Состояние плейлиста | Путь | Поведение |
 |---|---|---|
 | Пустой / null | No-op | Все публичные методы сразу возвращают управление; ничего не загружается |
 | Один трек | Нативный loop | `AudioSource.loop = true`; кросфейд и авто-переход обходятся |
 | Несколько треков | Crossfade loop | Следующий клип предзагружается через Addressables; авто-переход с кросфейдом |
 
-Оптимизация для одного трека важна для музыки уровней с одним длинным ambient-треком — делегирует лупинг движку с нулевыми накладными расходами на кадр.
+Путь с одним треком важен для уровневой музыки с одним длинным ambient-треком - лупинг делегируется движку с нулевыми накладными расходами на кадр.
 
 ### Play / Stop / CrossfadeTo
 
 ```csharp
-public async UniTask Play()                                // fade in из тишины
-public async UniTask Stop()                                // fade out в тишину
-public async UniTask CrossfadeTo(MusicPlaylist playlist)   // кросфейд к новому плейлисту
+public async UniTask Play()
+public async UniTask Stop()
+public async UniTask CrossfadeTo(MusicPlaylist playlist)
 ```
 
-Все три — `async UniTask`-методы. Каждый вызов `Play()` или `CrossfadeTo()` запускает новую сессию `CancellationTokenSource` — любая выполняющаяся операция (fade, crossfade) отменяется до начала новой, предотвращая перекрывающиеся асинхронные операции.
+Все три - `async UniTask`-методы. Каждый вызов запускает новую сессию `CancellationTokenSource`, отменяя любой выполняющийся fade или crossfade до начала нового - операции не перекрываются.
 
 ### Цикл авто-перехода
 
-Для многотрековых плейлистов после завершения fade-in `Play()` в фоне запускается `AutoAdvanceLoop` как `UniTask`. Он мониторит `activeSource.time` и — когда оставшееся время воспроизведения равно `crossfadeDuration` — запускает кросфейд к следующему треку. Во время кросфейда следующий трек загружается в `stagingSource`, его громкость нарастает с 0 до цели, пока `activeSource` затухает. По завершении кросфейда источники меняются ролями (`activeSource ↔ stagingSource`), и следующий трек немедленно предзагружается для следующего цикла.
+Для многотрековых плейлистов после завершения fade-in `Play()` в фоне запускается `AutoAdvanceLoop` как `UniTask`. Следит за `activeSource.time` и при оставшемся времени равном `crossfadeDuration` начинает кросфейд к следующему треку. Во время кросфейда следующий трек загружается в `stagingSource`, его громкость нарастает пока `activeSource` угасает. По завершении источники меняются ролями и следующий трек сразу предзагружается.
 
 ### Конфигурация
 
-ScriptableObject `MusicPlayerConfig` управляет всеми таймингами:
+ScriptableObject `MusicPlayerConfig` задаёт все тайминги:
 
 | Поле | По умолчанию | Назначение |
 |---|---|---|
-| `fadeInDuration` | 1.5 с | Время нарастания громкости с 0 до цели в `Play()` |
-| `fadeOutDuration` | 1.5 с | Время спада громкости до 0 в `Stop()` |
-| `crossfadeDuration` | 2 с | Время перекрытия уходящего и входящего треков |
+| `fadeInDuration` | 1.5 с | Нарастание громкости с 0 до цели в `Play()` |
+| `fadeOutDuration` | 1.5 с | Спад громкости до 0 в `Stop()` |
+| `crossfadeDuration` | 2 с | Перекрытие уходящего и входящего треков |
 
 <!-- 📸 Скриншот: компонент MusicPlayer в инспекторе с обоими AudioSource -->
 
@@ -71,11 +71,11 @@ ScriptableObject `MusicPlayerConfig` управляет всеми таймин�
 
 ## TrackSequencer и shuffle
 
-`TrackSequencer` (реализующий `ITrackSequencer`) управляет порядком треков и поведением лупинга.
+`TrackSequencer` (реализующий `ITrackSequencer`) управляет порядком треков и лупингом.
 
-- **Последовательный режим** — треки воспроизводятся в порядке перечисления в `MusicPlaylist.tracks`.
-- **Shuffle-режим** — при `MusicPlaylist.shuffle = true` список треков перемешивается **алгоритмом Фишера-Йетса** через `IRandomService` при каждом зацикливании плейлиста. Shuffle повторно применяется в начале каждого цикла — одна и та же последовательность никогда не повторяется в двух соседних циклах.
-- **Управление лупом** — при `MusicPlaylist.loop = false` и завершении последнего трека `AutoAdvanceLoop` выходит без планирования нового кросфейда, и музыка останавливается после финального fade-out.
+- **Последовательный режим** - треки воспроизводятся в порядке из `MusicPlaylist.tracks`.
+- **Shuffle-режим** - при `MusicPlaylist.shuffle = true` список перемешивается алгоритмом **Фишера-Йетса** через `IRandomService` в начале каждого цикла. Одна и та же последовательность не повторяется в двух соседних циклах.
+- **Управление лупом** - при `MusicPlaylist.loop = false` `AutoAdvanceLoop` выходит после последнего трека без планирования нового кросфейда, музыка останавливается после финального fade-out.
 
 `IsSingleTrack` предоставляется `TrackSequencer` и используется `MusicPlayer` для выбора быстрого пути с нативным лупом.
 
@@ -83,25 +83,25 @@ ScriptableObject `MusicPlayerConfig` управляет всеми таймин�
 
 ## TrackLoader и кеширование
 
-`TrackPreLoader` (реализующий `ITrackLoader`) обрабатывает асинхронную загрузку ассетов `AudioClip` через Addressables.
+`TrackPreLoader` (реализующий `ITrackLoader`) загружает ассеты `AudioClip` из Addressables асинхронно.
 
 ```csharp
 public async UniTask<AudioClip> LoadAsync(AssetReferenceT<AudioClip> reference, CancellationToken ct)
 ```
 
-Загруженные клипы кешируются по GUID ассета. Когда `AutoAdvanceLoop` вызывает `PreloadNext()`, следующий клип загружается пока в текущем треке ещё остаётся `crossfadeDuration` секунд — к началу кросфейда клип уже в памяти. `ReleaseAll()` освобождает все загруженные хэндлы за один вызов — вызывается в `MusicPlayer.OnDestroy()` и перед каждым `CrossfadeTo()`.
+Загруженные клипы кешируются по GUID ассета. Когда `AutoAdvanceLoop` вызывает `PreloadNext()`, следующий клип грузится пока в текущем треке ещё `crossfadeDuration` секунд - к началу кросфейда он уже в памяти. `ReleaseAll()` освобождает все загруженные хэндлы за один вызов - в `MusicPlayer.OnDestroy()` и перед каждым `CrossfadeTo()`.
 
 ---
 
 ## Fader
 
-`Fader` (реализующий `IFader`) обеспечивает интерполяцию громкости:
+`Fader` (реализующий `IFader`) интерполирует громкость:
 
 ```csharp
 public async UniTask Fade(AudioSource source, float from, float to, float duration, CancellationToken ct)
 ```
 
-Громкость лерпируется покадрово через `ITimeService.UnscaledDeltaTime` — фейды не зависят от `Time.timeScale`, паузирование игры не замораживает выполняющийся fade. `CancellationToken` позволяет немедленно прервать любой выполняющийся fade при запуске новой операции.
+Громкость лерпируется покадрово через `ITimeService.UnscaledDeltaTime` - фейды не зависят от `Time.timeScale`, пауза не замораживает выполняющийся fade. `CancellationToken` позволяет немедленно прервать любой fade при запуске новой операции.
 
 ---
 
@@ -109,7 +109,7 @@ public async UniTask Fade(AudioSource source, float from, float to, float durati
 
 ### SoundList
 
-`SoundList` — `ZenjexBehaviour`, предоставляющий `ISoundProvider`. Хранит `DictionaryData<SoundType, AudioClipGroup>` — сериализуемый словарь, маппирующий типы звуковых событий на группы аудиоклипов.
+`SoundList` - `ZenjexBehaviour`, реализующий `ISoundProvider`. Хранит `DictionaryData<SoundType, AudioClipGroup>` - маппинг типов звуковых событий на группы клипов.
 
 ```csharp
 public AudioClip GetSound(SoundType soundType)
@@ -120,11 +120,11 @@ public AudioClip GetSound(SoundType soundType)
 }
 ```
 
-`AudioClipGroup` — простой массив ссылок `AudioClip`. `TryGetRandom` выбирает один случайно через `IRandomService`, добавляя вариативность повторяющимся звукам: шаги, удары мечом, звуки попаданий. Один `SoundType` может иметь 3–5 вариантов в своей группе для избегания механической повторяемости.
+`AudioClipGroup` - простой массив `AudioClip`. `TryGetRandom` выбирает один случайно через `IRandomService` - шаги, удары, попадания звучат по-разному. Один `SoundType` может иметь 3-5 вариантов в группе.
 
 ### SoundPlayer
 
-`SoundPlayer` — `ZenjexBehaviour`-компонент, размещаемый рядом с `SoundComponent` на акторе (игроке, враге). Резолвит `ISoundProvider` из соседнего компонента и воспроизводит клипы через типизированные `AudioSource`-слоты:
+`SoundPlayer` - `ZenjexBehaviour` рядом с `SoundComponent` на акторе. Резолвит `ISoundProvider` из соседнего компонента и воспроизводит клипы через типизированные `AudioSource`-слоты:
 
 ```csharp
 public async UniTask PlaySound(SoundType type, Action onSoundFinished = null)
@@ -142,37 +142,37 @@ public async UniTask PlaySound(SoundType type, Action onSoundFinished = null)
 }
 ```
 
-`PlaySound` — awaitable-метод: вызывающий код может `await`-ить его чтобы знать точный момент завершения клипа. `_cancellationToken` привязан к `OnDestroy` компонента, поэтому выполняющийся await автоматически отменяется при уничтожении актора во время воспроизведения.
+`PlaySound` - awaitable-метод: вызывающий код может `await`-ить его чтобы знать точный момент завершения клипа. `_cancellationToken` привязан к `OnDestroy` компонента - ожидание отменяется при уничтожении актора.
 
-<!-- 📸 Скриншот: компонент SoundList в инспекторе с DictionaryData SoundType → AudioClipGroup -->
+<!-- 📸 Скриншот: компонент SoundList в инспекторе с DictionaryData SoundType -> AudioClipGroup -->
 
 ---
 
-## SoundService — привязка громкости
+## SoundService - привязка громкости
 
-`SoundService` (реализующий `ISoundService`) — единственный источник истины для громкостей аудио:
+`SoundService` (реализующий `ISoundService`) - единственный источник истины для громкостей:
 
 ```csharp
 public ReactiveProperty<float> SoundVolumeRP { get; set; } = new(1f);
 public ReactiveProperty<float> MusicVolumeRP { get; set; } = new(1f);
 ```
 
-`MusicPlayer` подписывается на `MusicVolumeRP` в `Awake` и реактивно обновляет `_targetVolume` — без поллинга, без вызовов Update. SFX `AudioSource`-ы подписываются на `SoundVolumeRP` через `SoundComponent`. UI настроек просто пишет в эти свойства; все обновления аудио propagate автоматически.
+`MusicPlayer` подписывается на `MusicVolumeRP` в `Awake` и реактивно обновляет `_targetVolume` - без поллинга, без Update. SFX `AudioSource`-ы подписываются на `SoundVolumeRP` через `SoundComponent`. UI настроек просто пишет в эти свойства, изменения propagate автоматически.
 
-Значения громкости персистируются в `SystemSettings` (отдельный от `GameProgress` объект сохранения):
+Значения громкости персистируются в `SystemSettings`, отдельном от `GameProgress` объекте сохранения:
 
 ```csharp
 public void ReadSettings(SystemSettings s)    { SoundVolumeRP.Value = s.SoundVolume; MusicVolumeRP.Value = s.MusicVolume; }
 public void WriteToSettings(SystemSettings s) { s.SoundVolume = SoundVolumeRP.CurrentValue; s.MusicVolume = MusicVolumeRP.CurrentValue; }
 ```
 
-`SaveLoadService` всегда записывает `SystemSettings` при сохранении, независимо от `isInitial` — настройки громкости переживают старты новых игр.
+`SaveLoadService` всегда пишет `SystemSettings` при сохранении, вне зависимости от `isInitial` - настройки громкости переживают старты новых игр.
 
 ---
 
 ## MenuButtonSound
 
-`MenuButtonSound` добавляет аудио-обратную связь при наведении и клике на кнопки главного меню без создания подкласса или дополнительной настройки — это самодостаточный `MonoBehaviour`, добавляемый рядом с компонентом `Button`.
+`MenuButtonSound` добавляет звук наведения и клика к кнопкам главного меню без подкласса или дополнительной настройки. Самодостаточный `MonoBehaviour` рядом с компонентом `Button`.
 
 ```csharp
 public void OnPointerEnter(PointerEventData eventData)
@@ -182,6 +182,6 @@ public void OnPointerEnter(PointerEventData eventData)
 }
 ```
 
-Булевые защиты `_wasHovered` и `_wasPressed` предотвращают стакинг звуков: если hover/click-звук уже воспроизводится (первый `await` ещё не вернул управление), повторный вызов немедленно возвращает управление. Это корректно обрабатывает быстрые движения мыши или двойные клики без покадрового отслеживания.
+Булевые флаги `_wasHovered` и `_wasPressed` останавливают стакинг звуков: если звук уже играет, повторный вызов сразу возвращает управление. Это корректно обрабатывает быстрые движения мыши и двойные клики.
 
-Observable `OnClickSoundFinished` (`Subject<Unit>`) предоставляется для случаев когда вызывающему коду нужно задержать переход сцены до завершения звука клика — например, не загружать следующую сцену пока не доиграет звук нажатия кнопки меню.
+`OnClickSoundFinished` (`Observable<Unit>`) - для случаев, когда нужно задержать переход сцены до завершения звука клика.
