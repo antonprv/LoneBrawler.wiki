@@ -17,9 +17,9 @@
 
 ## Scene Switcher Overlay
 
-`SceneSwitcherOverlay` регистрируется прямо в тулбаре Unity SceneView с помощью атрибута `[Overlay(typeof(SceneView), "Scene Switcher", true)]`. Оверлей содержит один элемент `SceneSwitcherDropdown`.
+`SceneSwitcherOverlay` регистрируется в тулбаре Unity SceneView через `[Overlay(typeof(SceneView), "Scene Switcher", true)]`. Содержит один элемент `SceneSwitcherDropdown`.
 
-Дропдаун читает все сцены из `EditorBuildSettings.scenes`, представляет их как всплывающее меню и открывает выбранную сцену через `EditorSceneManager.OpenScene()`. Навигация в меню File, Build Settings или Project-окно не требуется — один клик из любого места в SceneView.
+Дропдаун читает все сцены из `EditorBuildSettings.scenes`, показывает их как всплывающее меню и открывает выбранную через `EditorSceneManager.OpenScene()`. Никакого меню File, Build Settings и Project-окна - один клик из любого места в SceneView.
 
 <!-- 📸 Скриншот: дропдаун Scene Switcher в тулбаре SceneView -->
 
@@ -27,23 +27,23 @@
 
 ## Quick Look
 
-`QuickLook` — стыкуемый `EditorWindow`, доступный через **Window → Quick Look**. Хранит личный шортлист часто используемых префабов и ScriptableObjects.
+`QuickLook` - стыкуемый `EditorWindow` через **Window -> Quick Look**. Хранит шортлист часто используемых префабов и ScriptableObjects.
 
 ### Добавление ассетов
 
-Ассеты можно добавить двумя способами:
-- **Drag & drop** прямо в окно — `HandleDragAndDrop()` принимает drag-payload как `GameObject`, так и `ScriptableObject`.
-- **Object Picker** — нажатие "Add New" открывает `EditorGUIUtility.ShowObjectPicker<GameObject>()`, выбранный объект добавляется по закрытию пикера.
+Два способа:
+- **Drag & drop** прямо в окно - `HandleDragAndDrop()` принимает `GameObject` и `ScriptableObject`.
+- **Object Picker** - нажатие "Add New" открывает `EditorGUIUtility.ShowObjectPicker<GameObject>()`, выбранный объект добавляется при закрытии пикера.
 
-Дубликаты молчаливо отклоняются — перед добавлением проверяется `_prefabs.Contains(obj)`.
+Дубликаты молчаливо отклоняются через `_prefabs.Contains(obj)`.
 
 ### Персистентное хранилище
 
-Текущий список сохраняется в ScriptableObject `QuickLookStaticData` по пути `Resources/Editor/QuickLook/QuickLookStaticData`. "Save File" вызывает `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets()`. "Load File" перезагружает из того же ассета. Список переживает перезапуск редактора, поскольку хранится в ассете проекта, а не в EditorPrefs.
+Список сохраняется в ScriptableObject `QuickLookStaticData` по пути `Resources/Editor/QuickLook/QuickLookStaticData`. "Save File" вызывает `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets()`. "Load File" читает из того же ассета. Список переживает перезапуск редактора - это ассет проекта, не EditorPrefs.
 
 ### Адаптивная сетка
 
-Сетка кнопок авторефлоится по ширине окна:
+Сетка кнопок рефлоится при изменении размера окна:
 
 ```csharp
 private int CalculateColumnsCountBasedOnWindowWidth()
@@ -59,31 +59,31 @@ private int CalculateColumnsCountBasedOnWindowWidth()
 }
 ```
 
-При изменении размера окна колонки рефлоятся автоматически — до `MaxColumns = 5`, никогда не уже `MinButtonWidth = 60f` на кнопку.
+До `MaxColumns = 5`, никогда не уже `MinButtonWidth = 60f` на кнопку.
 
-<!-- 📸 Скриншот: окно Quick Look, пристыкованное в редакторе, с сеткой ярлыков префабов -->
+<!-- 📸 Скриншот: окно Quick Look, пристыкованное в редакторе, с сеткой ярлыков -->
 
 ---
 
 ## Level Static Data Editor
 
-`LevelStaticDataEditor` — `CustomEditor` для ScriptableObject `LevelStaticData`. Заменяет стандартный инспектор структурированным видом, убирающим ручной ввод данных.
+`LevelStaticDataEditor` - `CustomEditor` для ScriptableObject `LevelStaticData`. Заменяет стандартный инспектор структурированным видом без ручного ввода данных.
 
 ### Scene picker
 
-Вместо сырого строкового поля `LevelKey` редактор показывает дропдаун, заполненный через `InspectorUtils.GetAllScenes()` из `EditorBuildSettings.scenes`. Выбор сцены из дропдауна записывает строку с именем — без опечаток, без устаревших имён.
+Вместо сырого строкового поля `LevelKey` - дропдаун из `InspectorUtils.GetAllScenes()`, читающего `EditorBuildSettings.scenes`. Выбор сцены пишет строку с именем - никаких опечаток и устаревших имён.
 
 ### Collect All Data
 
-Кнопка "Collect all data" последовательно вызывает три метода сбора:
+Кнопка "Collect all data" последовательно запускает три метода:
 
-**`CollectSpawners()`** — находит все компоненты `EnemySpawnMarker` в открытой сцене через `FindObjectsByType`. Для каждого маркера читает `UniqueId`, позицию, `EnemyTypeId` и количество, затем записывает `EnemySpawnerData` в список `EnemySpawners` ScriptableObject.
+**`CollectSpawners()`** - находит все `EnemySpawnMarker` в открытой сцене через `FindObjectsByType`. Для каждого маркера читает `UniqueId`, позицию, `EnemyTypeId` и количество, пишет `EnemySpawnerData` в список `EnemySpawners` ScriptableObject.
 
-**`CollectTeleports()`** — находит все компоненты `TeleportMarker`, читает их `UniqueName`, целевой уровень, размер/позицию коллайдера и записывает записи `LevelTeleportData`.
+**`CollectTeleports()`** - находит все `TeleportMarker`, читает `UniqueName`, целевой уровень, размер/позицию коллайдера, пишет `LevelTeleportData`.
 
-**`CollectPlayerStart()`** — находит первый `GameObject` с тегом старта игрока и записывает его `Coordinates` в `PlayerStartCoordinates`.
+**`CollectPlayerStart()`** - находит первый `GameObject` с тегом старта и пишет его `Coordinates` в `PlayerStartCoordinates`.
 
-После каждого сбора вызывается `EditorUtility.SetDirty(target)` и `AssetDatabase.SaveAssets()`. Изменения немедленно отражаются в системе контроля версий.
+После каждого сбора вызываются `EditorUtility.SetDirty(target)` и `AssetDatabase.SaveAssets()`. Изменения сразу видны в системе контроля версий.
 
 <!-- 📸 Скриншот: инспектор LevelStaticData с кнопками Collect и заполненным списком спаунеров -->
 
@@ -91,11 +91,11 @@ private int CalculateColumnsCountBasedOnWindowWidth()
 
 ## Scene Data Selector
 
-`SceneDataSelectorButton` — кнопка тулбара SceneView (добавляемая через `[Overlay]`), напрямую переводящая инспектор к ассету `LevelStaticData` для текущей открытой сцены.
+`SceneDataSelectorButton` - кнопка в тулбаре SceneView (через `[Overlay]`), отправляющая инспектор прямо к ассету `LevelStaticData` для открытой сцены.
 
-При нажатии вызывает `StaticDataService.ForLevel(SceneManager.GetActiveScene().name)` и передаёт результат в `Selection.activeObject`. Инспектор немедленно показывает соответствующий ScriptableObject. Маппинг от имени сцены к ScriptableObject выполняется через `LevelsManifest`.
+По нажатию вызывает `StaticDataService.ForLevel(SceneManager.GetActiveScene().name)` и передаёт результат в `Selection.activeObject`. Инспектор сразу показывает нужный ScriptableObject. Маппинг сцены к ScriptableObject - через `LevelsManifest`.
 
-<!-- 📸 Скриншот: кнопка Scene Data Selector в тулбаре и соответствующий LevelStaticData в инспекторе -->
+<!-- 📸 Скриншот: кнопка Scene Data Selector в тулбаре и LevelStaticData в инспекторе -->
 
 ---
 
@@ -103,25 +103,25 @@ private int CalculateColumnsCountBasedOnWindowWidth()
 
 ### ManifestEditorBase
 
-`ManifestEditorBase` — переиспользуемый базовый класс `CustomEditor` для всех манифест-ScriptableObjects. Рендерит каждую запись манифеста как пару ключ-значение, где ключ использует кастомный drawer.
+`ManifestEditorBase` - переиспользуемый базовый класс `CustomEditor` для всех манифест-ScriptableObjects. Рендерит каждую запись как пару ключ-значение, где ключ использует кастомный drawer.
 
-Предоставляются два кастомных key-drawer:
+Два key-drawer:
 
-**`SceneDropdownKeyDrawer`** — заменяет строковое ключевое поле дропдауном из всех сцен в Build Settings. Предотвращает невалидные имена сцен.
+**`SceneDropdownKeyDrawer`** - заменяет строковое ключевое поле дропдауном из всех сцен Build Settings. Невалидные имена сцен не попадут.
 
-**`EnumDropdownKeyDrawer`** — заменяет int/string-ключевое поле типизированным enum-дропдауном. Предотвращает значения вне диапазона.
+**`EnumDropdownKeyDrawer`** - заменяет int/string-ключ типизированным enum-дропдауном. Значения вне диапазона не попадут.
 
 ### Типы манифестов
 
 | Манифест | Тип ключа | Тип значения | Использование |
 |---|---|---|---|
-| `LevelsManifest` | имя сцены | `AssetReference<LevelStaticData>` | Маппит сцены к их StaticData |
-| `EnemyManifest` | enum `EnemyTypeId` | `AssetReference<EnemyStaticData>` | Предоставляет конфиги врагов при спауне |
-| `BuffsManifest` | enum `BuffClassName` | `AssetReference<BuffStaticData>` | Предоставляет конфиги баффов в BuffFactory |
-| `WindowsManifest` | enum `WindowTypeId` | `AssetReference<GameObject>` | Маппит типы окон к адресам префабов |
-| `LevelMusicManifest` | имя сцены | `AssetReference<MusicPlaylist>` | Маппит сцены к их музыкальным плейлистам |
+| `LevelsManifest` | имя сцены | `AssetReference<LevelStaticData>` | Маппит сцены к StaticData |
+| `EnemyManifest` | enum `EnemyTypeId` | `AssetReference<EnemyStaticData>` | Конфиги врагов при спауне |
+| `BuffsManifest` | enum `BuffClassName` | `AssetReference<BuffStaticData>` | Конфиги баффов в BuffFactory |
+| `WindowsManifest` | enum `WindowTypeId` | `AssetReference<GameObject>` | Типы окон к адресам префабов |
+| `LevelMusicManifest` | имя сцены | `AssetReference<MusicPlaylist>` | Сцены к музыкальным плейлистам |
 
-Все ассеты манифестов загружаются `StaticDataService` при запуске, их содержимое предоставляется через типизированные интерфейсы субсервисов (`IEnemyDataSubservice`, `IBuffDataSubservice` и т.д.).
+Все манифесты загружаются `StaticDataService` при старте. Содержимое раздаётся через типизированные интерфейсы субсервисов (`IEnemyDataSubservice`, `IBuffDataSubservice` и т.д.).
 
 <!-- 📸 Скриншот: инспектор BuffsManifest с enum-дропдаун ключами -->
 
@@ -129,27 +129,27 @@ private int CalculateColumnsCountBasedOnWindowWidth()
 
 ## Кастомные редакторы Static Data
 
-Большинство ScriptableObject `StaticData` имеют `CustomEditor`, наследующий `ManualSaveEditor`. Эти редакторы:
+Большинство `StaticData` ScriptableObjects имеют `CustomEditor`, наследующий `ManualSaveEditor`:
 
-- Рендерят стандартный инспектор через `DrawDefaultInspectorWithManualSave()`
-- Добавляют явную кнопку "Save", вызывающую `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets()`
-- Подавляют автосохранение при каждом изменении поля — изменения коммитятся только когда разработчик удовлетворён
+- Рендерит стандартный инспектор через `DrawDefaultInspectorWithManualSave()`
+- Добавляет явную кнопку "Save" с вызовом `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets()`
+- Без автосохранения при каждом изменении поля - коммит когда разработчик готов
 
-**`EnemyStaticDataEditor`** добавляет превью атаки, отображающее радиус ближнего боя/снаряда как `Handles.DrawWireDisc`-гизмо в SceneView при выборе ассета.
+**`EnemyStaticDataEditor`** добавляет превью атаки: `Handles.DrawWireDisc`-гизмо в SceneView показывает радиус ближнего боя/снаряда при выборе ассета.
 
-**`BuffStaticDataEditor`** рендерит список `BuffParameters` как именованную таблицу ключ-значение с валидацией — предупреждает если имя параметра пустое или float-значение ровно ноль (обычно признак неправильной конфигурации).
+**`BuffStaticDataEditor`** рендерит `BuffParameters` как именованную таблицу ключ-значение с валидацией - предупреждает при пустом имени параметра или нулевом float-значении.
 
-**`AttackPresetStaticDataEditor`** показывает радиус атаки, дальность и `MaxEnemiesHit` как числовые и визуальные метки, с кнопкой "Test in Scene" для создания временной сферы визуализации.
+**`AttackPresetStaticDataEditor`** показывает радиус, дальность и `MaxEnemiesHit` как числовые метки, с кнопкой "Test in Scene" для временной сферы визуализации.
 
 ---
 
 ## Конфигурация сборки
 
-`GameBuildDataEditor` — `CustomEditor` для `GameBuildData`. Он:
+`GameBuildDataEditor` - `CustomEditor` для `GameBuildData`:
 
-- Рендерит `DebugConfiguration` и `TargetPlatform` как дропдауны, отфильтрованные `FilteredEnumAttribute` (сентинел `None` не появляется).
-- Отображает булевы `UseCloudSave` и `UseAddSdk` как чётко подписанные переключатели с описательным help-текстом.
-- Добавляет кнопку "Apply to Player Settings", синхронизирующую `TargetPlatform` с реальным Unity `BuildTarget` и устанавливающую `Development Build` в `BuildOptions` в соответствии с `DebugConfiguration`.
+- `DebugConfiguration` и `TargetPlatform` - дропдауны, отфильтрованные `FilteredEnumAttribute` (сентинел `None` не отображается).
+- `UseCloudSave` и `UseAddSdk` - чётко подписанные переключатели с help-текстом.
+- Кнопка "Apply to Player Settings" синхронизирует `TargetPlatform` с Unity `BuildTarget` и выставляет `Development Build` в `BuildOptions` под `DebugConfiguration`.
 
 <!-- 📸 Скриншот: инспектор GameBuildData с полным редакторным UI -->
 
@@ -157,20 +157,20 @@ private int CalculateColumnsCountBasedOnWindowWidth()
 
 ## Документация соглашений по именованию
 
-`NamingConvention` — ScriptableObject (`CreateAssetMenu`), хранящий гайд по соглашениям об именовании проекта как rich-text строку `TextArea`. Доступен через **Assets → Create → Documentation → Naming Convention**.
+`NamingConvention` - ScriptableObject (`CreateAssetMenu`), хранящий гайд как rich-text строку `TextArea`. Доступен через **Assets -> Create -> Documentation -> Naming Convention**.
 
-В инспекторе полный гайд рендерится в прокручиваемом `TextArea` с жирными заголовками и курсивными примечаниями. Гайд документирует:
+В инспекторе гайд рендерится в прокручиваемом `TextArea` с жирными заголовками и курсивными примечаниями. Документирует:
 
 - Префиксы префабов: `P_`, `P_V_`, `PA_`, `PAV_`, `PP_`, `PAI_`, `PUI_`
 - Суффиксы UI-элементов: `_CNT`, `_BTN`, `_BG`, `_TXT`, `_IMG`
 
-`NamingConventionEditor` добавляет подсветку синтаксиса — сканирует текст на известные префиксы и рендерит их отдельным цветом, облегчая беглое чтение гайда.
+`NamingConventionEditor` добавляет подсветку синтаксиса - сканирует текст на известные префиксы и рендерит их отдельным цветом, упрощая беглое чтение.
 
 ---
 
 ## Manual Save Editor
 
-`ManualSaveEditor` — базовый класс, от которого наследует большинство редакторов Static Data. Добавляет кнопку "Save Asset" в нижнюю часть любого инспектора:
+`ManualSaveEditor` - базовый класс, от которого наследуют большинство редакторов Static Data. Добавляет кнопку "Save Asset" в нижнюю часть любого инспектора:
 
 ```csharp
 protected void DrawDefaultInspectorWithManualSave()
@@ -184,4 +184,4 @@ protected void DrawDefaultInspectorWithManualSave()
 }
 ```
 
-Без этого изменения полей ScriptableObject в инспекторе сохраняются только при автосохранении Unity. Явная кнопка Save даёт разработчикам контроль над моментом коммита изменений — важно когда несколько дизайнеров редактируют ассеты одновременно и используют систему контроля версий.
+Без этого изменения полей ScriptableObject попадают на диск только при автосохранении Unity. Явная кнопка даёт контроль над моментом коммита - важно когда несколько человек редактируют ассеты параллельно в системе контроля версий.
